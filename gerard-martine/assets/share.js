@@ -204,7 +204,7 @@
     const show = new Set(o.show);
     const nStats = o.stats.length;
     const tall = H / W > 1.5; // Story : chiffres sur 2 lignes ; Carré et Portrait : sur une ligne (jusqu'à 4)
-    const cols = land ? Math.min(nStats, 3) : tall ? Math.min(nStats, nStats === 4 ? 2 : 3) : (nStats <= 4 ? nStats : 3);
+    const cols = land ? (nStats === 4 ? 2 : Math.min(nStats, 3)) : tall ? Math.min(nStats, nStats === 4 ? 2 : 3) : (nStats <= 4 ? nStats : 3);
     const rows = nStats ? Math.ceil(nStats / cols) : 0;
     const statH = Math.round(Math.min(W, H) * (land ? 0.12 : tall ? 0.13 : 0.12));
     const titleSize = Math.round(Math.min(W, H) * (land ? 0.058 : 0.068));
@@ -212,14 +212,20 @@
     const brandH = show.has('brand') ? Math.round(Math.min(W, H) * 0.06) : 0;
     const profH = show.has('profile') && geo && geo.hasEle ? Math.round(Math.min(W, H) * (land ? 0.11 : 0.12)) : 0;
     if (land) {
-      // Trace à gauche (60 %), textes à droite
+      // Trace à gauche (60 %), textes à droite répartis sur toute la hauteur :
+      // en-tête (nom, date, météo) en haut, signature en bas, profil juste au-dessus, chiffres centrés entre les deux
       const colX = Math.round(W * 0.58), colW = W - colX - pad;
       const track = { x: pad, y: pad, w: colX - pad * 1.6, h: H - pad * 2 };
-      const head = { x: colX, y: pad, w: colW, h: headH };
-      const statsBox = { x: colX, y: pad + headH + pad * 0.4, w: colW, h: rows * statH };
-      const prof = { x: colX, y: statsBox.y + statsBox.h + pad * 0.5, w: colW, h: profH };
+      const wxH = show.has('meteo') ? Math.round(titleSize * 0.95) : 0; // pastille météo sous la date
+      const head = { x: colX, y: pad, w: colW, h: headH + wxH };
       const brand = { x: colX, y: H - pad - brandH, w: colW, h: brandH };
-      return { W, H, pad, land, track, head, statsBox, prof, brand, cols, rows, statH, titleSize, panelTop: 0, panelLeft: colX - pad };
+      const pH = profH ? Math.round(H * 0.15) : 0;
+      const prof = { x: colX, y: brand.y - (brandH ? pad * 0.8 : 0) - pH, w: colW, h: pH };
+      const sh = Math.round(statH * 1.05), boxH = rows * sh;
+      const top = head.y + head.h + pad * 0.55, bottom = (pH ? prof.y - titleSize * 0.6 : brand.y) - pad * 0.4;
+      const statsBox = { x: colX, y: Math.round(top + Math.max(0, (bottom - top - boxH) / 2)), w: colW, h: boxH };
+      const rule = top - pad * 0.3; // filet discret entre l'en-tête et les chiffres
+      return { W, H, pad, land, track, head, statsBox, prof, brand, cols, rows, statH: sh, titleSize, rule, panelTop: 0, panelLeft: colX - pad };
     }
     const head = { x: pad, y: pad, w: W - pad * 2, h: headH };
     const brand = { x: pad, y: H - pad - brandH, w: W - pad * 2, h: brandH };
@@ -452,6 +458,40 @@
     return STATS[key];
   }
 
+  // Pictos de la ligne date / lieu (taille z, centrés verticalement sur cy, couleur courante)
+  function drawCalendar(g, x, cy, z) {
+    const w = z * 0.92, h = z * 0.86, top = cy - h / 2 + z * 0.04, r = z * 0.16, lw = Math.max(1.5, z * 0.1);
+    g.save(); g.lineWidth = lw; g.lineCap = 'round';
+    rrect(g, x + lw / 2, top, w - lw, h, r); g.stroke();
+    g.fillRect(x + lw / 2, top, w - lw, h * 0.3); // bandeau du mois
+    g.beginPath(); g.moveTo(x + w * 0.3, top - z * 0.12); g.lineTo(x + w * 0.3, top + z * 0.1);
+    g.moveTo(x + w * 0.7, top - z * 0.12); g.lineTo(x + w * 0.7, top + z * 0.1); g.stroke(); // anneaux
+    const d = z * 0.11; // quelques jours
+    for (const [u, v] of [[0.3, 0.55], [0.5, 0.55], [0.7, 0.55], [0.3, 0.77], [0.5, 0.77]]) g.fillRect(x + w * u - d / 2, top + h * v - d / 2, d, d);
+    g.restore();
+  }
+  function drawPin(g, x, cy, z) {
+    const cx = x + z * 0.46, r = z * 0.38, c = cy - z * 0.12, tip = cy + z * 0.5;
+    g.save(); g.beginPath();
+    const a = Math.acos(r / (tip - c)); // points où les tangentes issues de la pointe touchent le cercle
+    g.moveTo(cx, tip); g.arc(cx, c, r, Math.PI / 2 + a, Math.PI / 2 - a); g.closePath();
+    g.arc(cx, c, r * 0.42, 0, Math.PI * 2, true); // trou central
+    g.fill('evenodd'); g.restore();
+  }
+
+  // Voile du panneau de droite en paysage : montée très progressive (courbe en S sur ~20 % de la largeur),
+  // déjà dense là où commencent les textes, pour qu'aucun texte ne longe une bordure nette
+  function landVeil(g, L) {
+    const x0 = L.panelLeft - L.W * 0.3, x1 = L.panelLeft + L.pad * 1.5, a = 0.8;
+    const gr = g.createLinearGradient(x0, 0, x1, 0);
+    // Courbe « smootherstep » : départ et arrivée sans cassure visible
+    for (let k = 0; k <= 24; k++) { const u = k / 24, e = u * u * u * (u * (u * 6 - 15) + 10); gr.addColorStop(u, `rgba(6,9,18,${(a * e).toFixed(3)})`); }
+    g.fillStyle = gr; g.fillRect(x0, 0, x1 - x0, L.H);
+    const g2 = g.createLinearGradient(x1, 0, L.W, 0);
+    g2.addColorStop(0, `rgba(6,9,18,${a})`); g2.addColorStop(1, 'rgba(6,9,18,0.9)');
+    g.fillStyle = g2; g.fillRect(x1, 0, L.W - x1, L.H);
+  }
+
   // mapCanvas : image de la carte 3D (survol) qui remplace le fond et la trace dessinée en 2D
   function drawFrame(g, L, V, t, scale = 1, clock = performance.now() / 1000, mapCanvas = null) {
     const { W, H } = L;
@@ -471,12 +511,15 @@
     if (mapCanvas) {
       g.drawImage(mapCanvas, 0, 0, W, H);
       if (opts.dim > 0) { g.fillStyle = `rgba(6,9,18,${Math.min(opts.dim, 40) / 100 * 0.6})`; g.fillRect(0, 0, W, H); }
+      if (L.land) landVeil(g, L);
     } else {
     // Fond (léger zoom pendant l'animation, la trace suit le même mouvement)
-    g.save();
-    g.translate(W / 2, H / 2); g.scale(scale, scale); g.translate(-W / 2, -H / 2);
+    const zoomIn = () => { g.save(); g.translate(W / 2, H / 2); g.scale(scale, scale); g.translate(-W / 2, -H / 2); };
+    zoomIn();
     if (bgCanvas) g.drawImage(bgCanvas, 0, 0);
     if ((isMap || isPhoto) && opts.dim > 0) { g.fillStyle = `rgba(6,9,18,${opts.dim / 100})`; g.fillRect(0, 0, W, H); }
+    // Paysage : voile sombre sous la trace (elle reste vive), hors zoom pour ne pas bouger sous les textes
+    if (L.land && (isMap || isPhoto)) { g.restore(); landVeil(g, L); zoomIn(); }
 
     // Trace
     const lw = Math.max(3, opts.width * (Math.min(W, H) / 1080));
@@ -542,11 +585,7 @@
 
     // Voiles de lisibilité (carte ou photo)
     if (isMap || isPhoto) {
-      if (L.land) {
-        const gr = g.createLinearGradient(L.panelLeft, 0, W, 0);
-        gr.addColorStop(0, 'rgba(6,9,18,0)'); gr.addColorStop(0.18, 'rgba(6,9,18,0.72)'); gr.addColorStop(1, 'rgba(6,9,18,0.86)');
-        g.fillStyle = gr; g.fillRect(L.panelLeft, 0, W - L.panelLeft, H);
-      } else {
+      if (!L.land) {
         const top = g.createLinearGradient(0, 0, 0, L.head.y + L.head.h + L.pad * 1.6);
         top.addColorStop(0, 'rgba(6,9,18,0.82)'); top.addColorStop(1, 'rgba(6,9,18,0)');
         g.fillStyle = top; g.fillRect(0, 0, W, L.head.y + L.head.h + L.pad * 1.6);
@@ -570,17 +609,50 @@
       lines.forEach((ln, i) => g.fillText(ln, L.head.x, y + ts * (1 + i * 1.12)));
       y += ts * (lines.length * 1.12 + 0.25);
     }
-    const sub = [show.has('date') ? fmtDate(R.date) : '', show.has('place') ? [R.commune, R.deptName].filter(Boolean).join(', ') : ''].filter(Boolean).join('  ·  ');
+    // Date (picto calendrier) et lieu (picto pin), sur une ligne ; la police rétrécit si elle déborde
+    const subItems = [
+      show.has('date') && R.date ? { icon: drawCalendar, text: fmtDate(R.date) } : null,
+      show.has('place') && (R.commune || R.deptName) ? { icon: drawPin, text: [R.commune, R.deptName].filter(Boolean).join(', ') } : null,
+    ].filter(Boolean);
+    const sub = subItems.length > 0;
     const subSize = Math.round(L.titleSize * 0.42);
     let subEnd = L.head.x;
     if (sub) {
-      const s = fitFont(g, sub, 600, subSize, SITE.fontSans, L.head.w);
-      g.fillStyle = inkSoft;
-      g.fillText(sub, L.head.x, y + s * 1.25);
-      subEnd = L.head.x + g.measureText(sub).width + s * 0.9;
+      let s = subSize, widths;
+      const measure = () => { g.font = `600 ${s}px ${SITE.fontSans}`; widths = subItems.map((it) => g.measureText(it.text).width); return widths.reduce((a, b) => a + b, 0) + subItems.length * s * 1.35 + (subItems.length - 1) * s * 1.1; };
+      while (measure() > L.head.w && s > subSize * 0.5) s -= 1;
+      const base = y + s * 1.25, mid = base - s * 0.36;
+      let x = L.head.x;
+      g.fillStyle = inkSoft; g.strokeStyle = inkSoft;
+      subItems.forEach((it, i) => {
+        if (i) x += s * 1.1;
+        it.icon(g, x, mid, s * 0.95);
+        x += s * 1.35;
+        g.fillText(it.text, x, base);
+        x += widths[i];
+      });
+      subEnd = x + s * 0.9;
     }
     // Météo du jour : picto + températures + temps, à la suite de la date (ou dessous si la place manque)
-    if (show.has('meteo') && wx) {
+    if (show.has('meteo') && wx && L.land) {
+      // Paysage : pastille sur sa propre ligne, picto + « max / min » + temps
+      const s = Math.round(subSize * 0.95), ic = wx.img ? Math.round(s * 1.6) : 0;
+      const ph = Math.round(Math.max(ic, s * 1.2) + s * 0.55), px = s * 0.7;
+      const top = y + subSize * (sub ? 1.85 : 0.3);
+      const t1 = `${wx.tmax}° / ${wx.tmin}°`, t2 = wx.label;
+      g.font = `700 ${s}px ${SITE.fontSans}`; const w1 = g.measureText(t1).width;
+      g.font = `500 ${s}px ${SITE.fontSans}`; const w2 = g.measureText(t2).width;
+      const gap = s * 0.55, w = px * (ic ? 0.6 : 1) + (ic ? ic + s * 0.3 : 0) + w1 + gap * 2 + w2 + px;
+      g.fillStyle = dark ? 'rgba(22,24,31,0.07)' : 'rgba(255,255,255,0.10)';
+      rrect(g, L.head.x, top, w, ph, ph / 2); g.fill();
+      g.strokeStyle = dark ? 'rgba(22,24,31,0.12)' : 'rgba(255,255,255,0.16)'; g.lineWidth = 1.5; g.stroke();
+      let x = L.head.x + px * (ic ? 0.6 : 1);
+      const mid = top + ph / 2, base = mid + s * 0.36;
+      if (ic) { g.drawImage(wx.img, x, mid - ic / 2, ic, ic); x += ic + s * 0.3; }
+      g.font = `700 ${s}px ${SITE.fontSans}`; g.fillStyle = ink; g.fillText(t1, x, base); x += w1 + gap;
+      g.fillStyle = inkSoft; g.beginPath(); g.arc(x, mid, s * 0.09, 0, Math.PI * 2); g.fill(); x += gap;
+      g.font = `500 ${s}px ${SITE.fontSans}`; g.fillText(t2, x, base);
+    } else if (show.has('meteo') && wx) {
       const s = subSize, ic = Math.round(s * 1.9);
       const txt = `${wx.tmax}° / ${wx.tmin}°  ·  ${wx.label}`;
       g.font = `700 ${s}px ${SITE.fontSans}`;
@@ -590,6 +662,10 @@
       if (wx.img) g.drawImage(wx.img, wxX, base - s * 0.35 - ic / 2, ic, ic);
       g.fillStyle = ink;
       g.fillText(txt, wxX + ic + s * 0.35, base);
+    }
+    if (L.rule && opts.stats.length) {
+      g.fillStyle = dark ? 'rgba(22,24,31,0.14)' : 'rgba(255,255,255,0.16)';
+      g.fillRect(L.head.x, Math.round(L.rule), L.head.w, Math.max(1, Math.round(L.H / 900)));
     }
     g.globalAlpha = 1;
 
@@ -686,10 +762,13 @@
       g.fillText(SITE.name, tx, by + h * 0.5);
       g.fillStyle = inkSoft; g.font = `500 ${Math.round(s * 0.78)}px ${SITE.fontSans}`;
       g.fillText(SITE.tagline, tx, by + h * 0.5 + s * 1.15);
+      const tagEnd = tx + Math.max(g.measureText(SITE.tagline).width, (g.font = `700 ${s}px ${SITE.fontSans}`, g.measureText(SITE.name).width));
       if (attr) {
         const as = Math.round(s * 0.62);
         g.font = `500 ${as}px ${SITE.fontSans}`; g.textAlign = 'right'; g.fillStyle = inkSoft;
-        g.fillText(attr, x + w, by + h * 0.5 + s * 1.15);
+        // Sources à droite de la signature si la place le permet, sinon dans le coin bas, sous la signature
+        if (tagEnd + as * 2 + g.measureText(attr).width <= x + w) g.fillText(attr, x + w, by + h * 0.5 + s * 1.15);
+        else { g.globalAlpha = 0.85; g.fillText(attr, x + w, Math.min(H - as * 0.8, by + h + as * 1.9)); g.globalAlpha = 1; }
         g.textAlign = 'left';
       }
     } else if (attr) {
