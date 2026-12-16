@@ -268,13 +268,16 @@
   });
 
   // Liste ouverte sous la recherche (en-tête) : un clic à côté ou Échap la referme.
+  // La barre de recherche et ses suggestions ne comptent pas comme « à côté » : on garde la source
+  // choisie pendant qu'on tape ou qu'on choisit une commune, pour chercher directement dedans.
   document.addEventListener('click', (e) => {
     // composedPath : chemin du clic au moment où il a eu lieu (les onglets sont redessinés pendant le clic).
-    const inside = e.composedPath().some((el) => el.id === 'elsewhere' || el.tagName === 'DIALOG');
+    const inside = e.composedPath().some((el) => el.id === 'elsewhere' || el.tagName === 'DIALOG' || el.classList?.contains('search-wrap'));
     if (active && !inside) { active = null; render(); }
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && active && !document.querySelector('dialog[open]')) { active = null; render(); }
+    // Échap dans la barre de recherche sert à fermer les suggestions ou vider le texte, pas la source choisie.
+    if (e.key === 'Escape' && active && !document.querySelector('dialog[open]') && !e.target.closest?.('.search-wrap form')) { active = null; render(); }
   });
 
   let timer;
