@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-19T19:07:47.457Z",
+  "generatedAt": "2026-12-19T20:07:57.737Z",
   "source": [
     {
       "id": "photos",
@@ -18,6 +18,70 @@
     }
   ],
   "items": [
+    {
+      "key": "drive:10RxCiMi9Dvxq7EQ9vh_K0b_ZSTAl5haC",
+      "downloadUrl": "https://drive.google.com/uc?export=download&id=10RxCiMi9Dvxq7EQ9vh_K0b_ZSTAl5haC",
+      "sourceUrl": "https://drive.google.com/file/d/10RxCiMi9Dvxq7EQ9vh_K0b_ZSTAl5haC/view?usp=sharing",
+      "name": "PARIGNARGUES - La Crèche",
+      "date": "2026-12-19",
+      "ibp": 31,
+      "ibpColor": null,
+      "declared": null,
+      "animateurs": null,
+      "itineraires": null,
+      "departements": [
+        "30-GARD"
+      ],
+      "site": "ge",
+      "cancelled": false,
+      "image": "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEhg50O255ajxHBQ5uYOsOrMbx8-a4CZjA4ENYradpXKCCUQYQoT6v8FWy7b9lQfsOQ2r5uEu9sO04CfohOCfUZCbO3JBTaiPN_8kHREcAiPh69k0IaNy6e1H7MFQQuisJxXL__E3Q8b9QrbtqMWASyI71V0otZ6XE_FwEOCkpgz519xyIUKhl9YWFdJna77/w640-h360-c/IMG_20261219_163824.jpg",
+      "audio": [
+        {
+          "key": "drive:1R38lA6HfTlEaDs28BCqIGdYyAesvwfG3",
+          "downloadUrl": "https://drive.google.com/uc?export=download&id=1R38lA6HfTlEaDs28BCqIGdYyAesvwfG3",
+          "sourceUrl": "https://drive.google.com/file/d/1R38lA6HfTlEaDs28BCqIGdYyAesvwfG3/view?usp=sharing",
+          "label": "RESUME - Audio - 1'59\"",
+          "seconds": 119,
+          "file": "2026-12-19_parignargues-la-creche.mp3"
+        }
+      ],
+      "albums": [
+        {
+          "url": "https://photos.app.goo.gl/zkor3wMdMFCpCoeN9",
+          "label": "Album photos"
+        }
+      ],
+      "maps": [
+        {
+          "url": "https://maps.app.goo.gl/9HDNuNgredBpmy6Z7",
+          "label": "Vue Parking",
+          "kind": "parking",
+          "lat": 43.873817,
+          "lon": 4.208742
+        },
+        {
+          "url": "https://maps.app.goo.gl/bTwfhc99suHFZRXX7",
+          "label": "43°52'25.74\"N 4°12'31.47\"E",
+          "kind": "autre",
+          "lat": 43.873817,
+          "lon": 4.208742
+        }
+      ],
+      "post": {
+        "id": "2116279274607388018",
+        "title": "Samedi 19 décembre 2026",
+        "url": "https://ge-30132.blogspot.com/2026/12/samedi-19-decembre-2026.html",
+        "published": "2026-12-19T20:41:39.452+01:00"
+      },
+      "sites": [
+        "ge"
+      ],
+      "outings": [
+        "2026-12-19"
+      ],
+      "originalName": "Piste_Parignargues_2026-12-19.gpx",
+      "file": "2026-12-19_parignargues-la-creche.gpx"
+    },
     {
       "key": "drive:1otdbXQy3BqYoLhToBFK6hJR3jxRzmCR4",
       "downloadUrl": "https://drive.google.com/uc?export=download&id=1otdbXQy3BqYoLhToBFK6hJR3jxRzmCR4",
@@ -942,8 +1006,8 @@
       "outings": [
         "2026-01-29"
       ],
-      "originalName": "Piste_2026-01-29-Matane-15h37.gpx",
-      "file": "2026-01-29_claret-34-lac-de-matane.gpx"
+      "file": "2026-01-29_claret-34-lac-de-matane.gpx",
+      "originalName": "Piste_2026-01-29-Matane-15h37.gpx"
     },
     {
       "key": "drive:1u8cdqmjkD9HCp9Zk8Nq9dP0WxTs5x6_T",
@@ -2049,8 +2113,8 @@
       "outings": [
         "2025-07-01"
       ],
-      "originalName": "Piste_2025-07-01-Pleneuf-Plage des Vallées-vers Sables d'or les Pins-12h34.gpx",
-      "file": "2025-07-01_pleneuf-val-andre-plage-des-vallees-a-la-chapelle-saint-pabu.gpx"
+      "file": "2025-07-01_pleneuf-val-andre-plage-des-vallees-a-la-chapelle-saint-pabu.gpx",
+      "originalName": "Piste_2025-07-01-Pleneuf-Plage des Vallées-vers Sables d'or les Pins-12h34.gpx"
     },
     {
       "key": "drive:1tMkusL-tfe1ObYkTU9N3NKCkIApFYejW",
@@ -2106,8 +2170,8 @@
       "outings": [
         "2025-06-30"
       ],
-      "originalName": "Piste_2025-06-30-Tour-de-Dahouet-pointe-de-Pleneuf-14h37.gpx",
-      "file": "2025-06-30_pleneuf-val-andre-plage-des-vallees-au-port-de-dahouet-gr.gpx"
+      "file": "2025-06-30_pleneuf-val-andre-plage-des-vallees-au-port-de-dahouet-gr.gpx",
+      "originalName": "Piste_2025-06-30-Tour-de-Dahouet-pointe-de-Pleneuf-14h37.gpx"
     },
     {
       "key": "drive:18jigpQVfh48l9ZMGmKoUNhmx6lBB4haE",
@@ -2163,8 +2227,8 @@
       "outings": [
         "2025-06-29"
       ],
-      "originalName": "Piste_2025-06-29-Erquy-Sables d'or les Pins - Cap d'Erquy-16h19.gpx",
-      "file": "2025-06-29_erquy-sables-d-or-les-pins-cap-d-erquy-gr.gpx"
+      "file": "2025-06-29_erquy-sables-d-or-les-pins-cap-d-erquy-gr.gpx",
+      "originalName": "Piste_2025-06-29-Erquy-Sables d'or les Pins - Cap d'Erquy-16h19.gpx"
     },
     {
       "key": "drive:1Fb5nOUY8brKoflzHHEMRwQYEV04tBm5g",
@@ -2220,8 +2284,8 @@
       "outings": [
         "2025-06-28"
       ],
-      "originalName": "Piste_2025-06-28-Prevenon-Cap Frehel - Fort La Latte-17h07.gpx",
-      "file": "2025-06-28_plevenon-fort-la-latte-cap-frehel-gr.gpx"
+      "file": "2025-06-28_plevenon-fort-la-latte-cap-frehel-gr.gpx",
+      "originalName": "Piste_2025-06-28-Prevenon-Cap Frehel - Fort La Latte-17h07.gpx"
     },
     {
       "key": "drive:1g_1OUlnVFlNxkP3U-iNvghZ-3D0ScO1O",
@@ -2262,8 +2326,8 @@
       "outings": [
         "2025-06-27"
       ],
-      "originalName": "Piste_2025-06-27-Saint Cast le Guildo-16h48.gpx",
-      "file": "2025-06-27_saint-cast-le-guildo-de-port-saint-jean-a-la-pointe-de-la-ga.gpx"
+      "file": "2025-06-27_saint-cast-le-guildo-de-port-saint-jean-a-la-pointe-de-la-ga.gpx",
+      "originalName": "Piste_2025-06-27-Saint Cast le Guildo-16h48.gpx"
     },
     {
       "key": "drive:1Zg6j4LvapGGRWs1kf2v_btMP8UcNbyW2",
@@ -2312,8 +2376,8 @@
       "outings": [
         "2025-06-26"
       ],
-      "originalName": "Piste_2025-06-26-Boucle de St Jacut-13h37.gpx",
-      "file": "2025-06-26_saint-jacut-de-la-mer-boucle-presqu-ile-de-saint-jacut-de-la.gpx"
+      "file": "2025-06-26_saint-jacut-de-la-mer-boucle-presqu-ile-de-saint-jacut-de-la.gpx",
+      "originalName": "Piste_2025-06-26-Boucle de St Jacut-13h37.gpx"
     },
     {
       "key": "drive:1mtgLGfJ6ihIDAqYMzxFczxY0LH_tqWNw",
@@ -2369,8 +2433,8 @@
       "outings": [
         "2025-06-25"
       ],
-      "originalName": "Piste_2025-06-25-St Briac à Port Blanc-14h05.gpx",
-      "file": "2025-06-25_saint-briac-gr34-de-st-briac-a-port-blanc.gpx"
+      "file": "2025-06-25_saint-briac-gr34-de-st-briac-a-port-blanc.gpx",
+      "originalName": "Piste_2025-06-25-St Briac à Port Blanc-14h05.gpx"
     },
     {
       "key": "drive:1Lw_pWcULoL0gQqsBB00gKGZJxvKPExMu",
@@ -2426,8 +2490,8 @@
       "outings": [
         "2025-06-24"
       ],
-      "originalName": "Piste_2025-06-24-Circuit Lawrence d'Arabie-14h36.gpx",
-      "file": "2025-06-24_dinard-circuit-lawrence-d-arabie-gr34.gpx"
+      "file": "2025-06-24_dinard-circuit-lawrence-d-arabie-gr34.gpx",
+      "originalName": "Piste_2025-06-24-Circuit Lawrence d'Arabie-14h36.gpx"
     },
     {
       "key": "drive:1dSppumbztx5bo0WHRRlR1Q2JwteB6Vlc",
@@ -2470,8 +2534,8 @@
       "outings": [
         "2025-06-23"
       ],
-      "originalName": "Saint_Malo_Presqu_Île_de_la_Cité_d_Alet.gpx",
-      "file": "2025-06-23_google-earth.gpx"
+      "file": "2025-06-23_google-earth.gpx",
+      "originalName": "Saint_Malo_Presqu_Île_de_la_Cité_d_Alet.gpx"
     },
     {
       "key": "drive:11kI346zcgH2x-ibMy2lvI-92oI8pb0VT",
