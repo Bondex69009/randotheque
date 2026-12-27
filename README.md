@@ -101,6 +101,12 @@ affichages du compteur sur le blog et visiteurs en temps réel.
 - **Toutes les interactions** : fiches, GPX, survols 3D, duels, partages, recherches, filtres, audios, et chaque lien
   externe rangé par destination (article du blog, album photos, vidéo Relive, Google Drive, itinéraire, autres sites),
   plus tous les autres clics et réglages (boutons, fond de carte…) et la profondeur de lecture des pages.
+- **Blog des Godillots** (onglet « Blog Godillots » de l'espace stats des Godillots) : clics sur les audios (mp3) des
+  articles du blog, avec pour chacun la rando, sa date et le nom du fichier. Le compteur intégré au blog charge
+  `assets/promeneur.js`, qui amène `assets/blog-suivi.js` sur la page du blog : le code collé dans Blogger ne change
+  pas. Le nom du fichier est lu une fois sur la page publique du fichier Google Drive ; la date et le nom de la rando
+  viennent du titre et de la première ligne de l'article. Pas de cookie sur le blog : une personne est comptée jour
+  par jour. L'adresse du blog est déclarée dans `stats-serveur/config.php` (`sites` > `ga` > `blog`).
 - **Appareils** : navigateur et version, système et version, marque et modèle (quand le navigateur le donne),
   résolution et densité d'écran, type de réseau.
 - **Administrateur** : compté comme tout le monde.

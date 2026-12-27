@@ -15,6 +15,14 @@ return array(
 		'ga' => array(
 			'name' => 'Les Godillots Ailés',
 			'path' => '/godillots-ailes/',
+			// Blog du club, où le compteur est intégré : les clics sur ses audios (mp3) sont suivis par
+			// assets/blog-suivi.js et affichés dans l'onglet « Blog Godillots » de l'espace stats.
+			'blog' => array(
+				'name'    => 'Blog Godillots',
+				'url'     => 'https://godillotsailes.blogspot.com',
+				// Adresses d'où ces clics sont acceptés (le blog, tel que le navigateur l'annonce).
+				'origins' => array( 'https://godillotsailes.blogspot.com' ),
+			),
 		),
 		'gm' => array(
 			'name' => 'Gérard & Martine',

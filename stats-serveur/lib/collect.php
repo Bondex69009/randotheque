@@ -1,7 +1,8 @@
 <?php
 /**
  * Statistiques des Randothèques : réception des visites et des actions
- * (cookie visiteur rt_vid et position du navigateur rt_geo, envoyés par assets/stats.js).
+ * (cookie visiteur rt_vid et position du navigateur rt_geo, envoyés par assets/stats.js),
+ * et des clics sur les audios du blog (assets/blog-suivi.js, amené sur le blog par le compteur intégré).
  */
 
 function sm_body( $max = 16384 ) {
@@ -73,6 +74,13 @@ function sm_collect() {
 	// Les rejets ne sont comptés qu'une fois par page vue (pas pour chaque action ou mesure de durée).
 	$GLOBALS['sm_count_rejects'] = in_array( $data['t'] ?? '', array( 'pv', 'wd' ), true );
 
+	// Depuis un blog, seuls les clics sur ses audios sont acceptés ; et eux ne viennent que du blog du site.
+	$origin  = rtrim( (string) ( $_SERVER['HTTP_ORIGIN'] ?? '' ), '/' );
+	$is_blog = in_array( $origin, sm_blog_origins( $site ), true );
+	if ( $is_blog !== ( 'bl' === ( $data['t'] ?? '' ) ) ) {
+		sm_done();
+	}
+
 	// Robots, outils automatiques et tout ce qui n'est pas un vrai navigateur.
 	$ua = substr( (string) ( $_SERVER['HTTP_USER_AGENT'] ?? '' ), 0, 512 );
 	if ( sm_is_bot( $ua ) ) {
@@ -98,7 +106,7 @@ function sm_collect() {
 	// Pays inhabituels et centres de données : faux visiteurs (contrôlé à chaque page vue ;
 	// une action n'est comptée que rattachée à une visite déjà acceptée).
 	$geo = null;
-	if ( 'pv' === $kind || 'wd' === $kind ) {
+	if ( 'pv' === $kind || 'wd' === $kind || 'bl' === $kind ) {
 		$geo     = sm_geo_lookup( $ip );
 		$allowed = (array) sm_cfg( 'allowed_countries' );
 		if ( '' !== $geo[0] && $allowed && ! in_array( $geo[0], $allowed, true ) ) {
@@ -139,7 +147,7 @@ function sm_collect() {
 		}
 		sm_done();
 	}
-	if ( ! in_array( $kind, array( 'pv', 'ev', 'wd' ), true ) ) {
+	if ( ! in_array( $kind, array( 'pv', 'ev', 'wd', 'bl' ), true ) ) {
 		sm_done();
 	}
 
@@ -170,6 +178,45 @@ function sm_collect() {
 			'city'    => $geo[1],
 		);
 		sm_insert( $row );
+		sm_done();
+	}
+
+	// Clic sur un audio du blog : compté à part, sans visite ni cookie (visiteur = empreinte du jour).
+	if ( 'bl' === $kind ) {
+		$href = sm_clean_text( $data['h'] ?? '', 300 );
+		if ( ! preg_match( '~^https?://[^\s]+$~i', $href ) ) {
+			sm_done();
+		}
+		$page = sm_clean_text( $data['u'] ?? '', 300 );
+		// L'adresse de l'article doit être une page du blog (sinon elle n'est pas gardée).
+		if ( '' !== $page && 0 !== strpos( $page, $origin . '/' ) ) {
+			$page = '';
+		}
+		// Le même audio recliqué aussitôt par la même personne n'est compté qu'une fois.
+		$again = sm_q( 'SELECT ts FROM hits WHERE visitor = ? AND type = 4 AND ref = ? ORDER BY id DESC LIMIT 1', array( $visitor, $href ) )->fetchColumn();
+		if ( $again && time() - strtotime( $again ) < 5 ) {
+			sm_done();
+		}
+		$name  = sm_clean_text( $data['n'] ?? '', 200 );
+		$rdate = (string) ( $data['d'] ?? '' );
+		$row += array(
+			'type'    => 4,
+			'event'   => 'blog_mp3',
+			'label'   => '' !== $name ? $name : sm_clean_text( $data['a'] ?? '', 200 ), // nom de la rando, sinon titre de l'article
+			'rdate'   => preg_match( '/^(19|20)\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/', $rdate ) ? $rdate : '',
+			'fname'   => sm_blog_file_name( $href ),
+			'url'     => $page,
+			'ref'     => $href,
+			'btn'     => sm_clean_text( $data['l'] ?? '', 80 ),  // texte du lien audio
+			'landing' => in_array( $data['w'] ?? '', array( 'accueil', 'article', 'page', 'liste' ), true ) ? $data['w'] : '',
+			'device'  => sm_device( $ua, $touch ),
+			'browser' => sm_browser( $ua ),
+			'os'      => sm_os( $ua, $touch ),
+			'country' => $geo[0],
+			'city'    => $geo[1],
+		);
+		sm_insert( $row );
+		sm_daily_maintenance();
 		sm_done();
 	}
 
@@ -271,6 +318,74 @@ function sm_collect() {
 			'k'  => sm_sign( $id ),
 		)
 	);
+}
+
+/**
+ * Nom du fichier audio derrière un lien du blog : la fin de l'adresse pour un fichier son, le nom du
+ * fichier sur Google Drive sinon (lu une fois sur sa page publique, puis gardé dans blog_files).
+ * Un nom introuvable est redemandé au plus une fois par jour.
+ */
+function sm_blog_file_name( $href ) {
+	$path = (string) parse_url( $href, PHP_URL_PATH );
+	if ( preg_match( '~([^/]+\.(?:mp3|m4a|aac|ogg|oga|opus|wav|wma|flac))$~i', $path, $m ) ) {
+		return sm_clean_text( rawurldecode( $m[1] ), 150 );
+	}
+	$host = strtolower( (string) parse_url( $href, PHP_URL_HOST ) );
+	if ( ! in_array( $host, array( 'drive.google.com', 'docs.google.com' ), true ) ) {
+		return '';
+	}
+	parse_str( (string) parse_url( $href, PHP_URL_QUERY ), $q );
+	$id = preg_match( '~/d/([\w-]{10,})~', $path, $m ) ? $m[1] : ( preg_match( '~^[\w-]{10,}$~', (string) ( $q['id'] ?? '' ) ) ? $q['id'] : '' );
+	if ( '' === $id ) {
+		return '';
+	}
+	$key    = 'drive:' . $id;
+	$cached = sm_q( 'SELECT name, ts FROM blog_files WHERE ref = ?', array( $key ) )->fetch();
+	if ( $cached && ( '' !== $cached['name'] || time() - (int) $cached['ts'] < 86400 ) ) {
+		return $cached['name'];
+	}
+	$rk   = preg_match( '~^[\w-]+$~', (string) ( $q['resourcekey'] ?? '' ) ) ? '?resourcekey=' . $q['resourcekey'] : '';
+	$html = sm_http_text( 'https://drive.google.com/file/d/' . $id . '/view' . $rk );
+	$name = '';
+	if ( preg_match( '~<meta[^>]+property="og:title"[^>]+content="([^"]*)"~i', $html, $m ) || preg_match( '~<title>(.*?) - Google Drive</title>~is', $html, $m ) ) {
+		$name = sm_clean_text( html_entity_decode( $m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8' ), 150 );
+	}
+	// Page de connexion ou fichier privé : pas un nom de fichier.
+	if ( preg_match( '~^(Google Drive|Sign in|Connexion|Page introuvable)~i', $name ) ) {
+		$name = '';
+	}
+	sm_q( 'INSERT OR REPLACE INTO blog_files (ref, name, ts) VALUES (?, ?, ?)', array( $key, $name, time() ) );
+	if ( '' !== $name ) {
+		// Les clics déjà enregistrés sur ce fichier reçoivent son nom.
+		sm_q( "UPDATE hits SET fname = ? WHERE type = 4 AND fname = '' AND ref LIKE ?", array( $name, '%' . $id . '%' ) );
+	}
+	return $name;
+}
+
+/** Lecture d'une page web (début seulement, délai court). */
+function sm_http_text( $url, $max = 400000 ) {
+	$ua = 'Mozilla/5.0 (compatible; RandothequeStats/' . SM_VERSION . ')';
+	if ( function_exists( 'curl_init' ) ) {
+		$ch = curl_init( $url );
+		curl_setopt_array(
+			$ch,
+			array(
+				CURLOPT_RETURNTRANSFER => true,
+				CURLOPT_FOLLOWLOCATION => true,
+				CURLOPT_MAXREDIRS      => 4,
+				CURLOPT_USERAGENT      => $ua,
+				CURLOPT_CONNECTTIMEOUT => 3,
+				CURLOPT_TIMEOUT        => 5,
+				CURLOPT_HTTPHEADER     => array( 'Accept-Language: fr' ),
+			)
+		);
+		$body = curl_exec( $ch );
+		curl_close( $ch );
+	} else {
+		$ctx  = stream_context_create( array( 'http' => array( 'header' => "User-Agent: $ua\r\nAccept-Language: fr\r\n", 'timeout' => 5, 'ignore_errors' => true ) ) );
+		$body = @file_get_contents( $url, false, $ctx, 0, $max );
+	}
+	return substr( (string) $body, 0, $max );
 }
 
 function sm_insert( array $row ) {

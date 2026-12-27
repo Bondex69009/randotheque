@@ -13,6 +13,12 @@
 #sx-app[hidden], .sx-login[hidden] { display: none; }
 #sx-app { display: grid; gap: var(--space-5); transition: opacity 0.2s; }
 #sx-app.is-loading { opacity: 0.55; pointer-events: none; }
+/* Onglets (Randothèque / blog) : chaque onglet garde l'espacement des cartes */
+.sx-tabs { justify-self: start; max-width: 100%; }
+.sx-tabs[hidden], .sx-pane[hidden] { display: none; }
+.sx-tabs button[aria-selected="true"] { background: var(--c-accent); color: var(--c-on-accent); }
+.sx-pane { display: grid; gap: var(--space-5); min-width: 0; }
+.sx-table td.sx-wrap { min-width: 12rem; }
 
 
 /* ---------- Connexion */

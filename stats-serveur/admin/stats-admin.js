@@ -37,7 +37,7 @@
   };
   const ACCENT = () => css('--c-accent') || '#87f700';
 
-  const state = { period: '30d', from: '', to: '', metric: 'visitors', rfEvent: '', rfRando: '' };
+  const state = { period: '30d', from: '', to: '', metric: 'visitors', rfEvent: '', rfRando: '', tab: 'site' };
   try { Object.assign(state, JSON.parse(sessionStorage.getItem('rt-stats-view') || '{}')); } catch { /* rien */ }
   let data = null, liveTimer = null;
 
@@ -198,9 +198,12 @@
 
   // ------------------------------------------------------------ Courbe d'évolution (survol : réticule + infobulle)
   function drawEvo() {
-    const box = $('#c-evo');
-    const pts = data.series.points;
-    const key = state.metric;
+    const names = { visitors: 'visiteurs', visits: 'visites', randos: 'fiches ouvertes', gpx: 'GPX téléchargés', actions: 'actions' };
+    lineChart($('#c-evo'), data.series.points, state.metric, `Évolution des ${names[state.metric]}`,
+      (p) => `${nf0.format(p.visitors)} visiteurs · ${nf0.format(p.visits)} visites<br>${nf0.format(p.randos)} fiches · ${nf0.format(p.gpx)} GPX · ${nf0.format(p.actions)} actions`);
+  }
+  function lineChart(box, pts, key, aria, tipText) {
+    const gid = `g-${box.id}`;
     const vals = pts.map((p) => p[key]);
     if (!vals.some((v) => v > 0)) { box.innerHTML = empty(); return; }
     const W = Math.max(320, box.clientWidth), H = 260, L = 40, Rm = 12, T = 14, B = 30;
@@ -215,11 +218,10 @@
     }).join('');
     const every = Math.max(1, Math.ceil(pts.length / Math.floor((W - L) / 70)));
     const xl = pts.map((p, i) => (i % every === 0 ? `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" class="sx-axis">${esc(p.label.replace('sem. du ', ''))}</text>` : '')).join('');
-    const names = { visitors: 'visiteurs', visits: 'visites', randos: 'fiches ouvertes', gpx: 'GPX téléchargés', actions: 'actions' };
-    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" class="sx-evo" role="img" aria-label="Évolution des ${names[key]}">
-      <defs><linearGradient id="evo-g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${ACCENT()}" stop-opacity=".32"/><stop offset="1" stop-color="${ACCENT()}" stop-opacity="0"/></linearGradient></defs>
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" class="sx-evo" role="img" aria-label="${esc(aria)}">
+      <defs><linearGradient id="${gid}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${ACCENT()}" stop-opacity=".32"/><stop offset="1" stop-color="${ACCENT()}" stop-opacity="0"/></linearGradient></defs>
       ${grid}${xl}
-      <path d="${line}L${x(pts.length - 1)},${y(0)}L${x(0)},${y(0)}Z" fill="url(#evo-g)"/>
+      <path d="${line}L${x(pts.length - 1)},${y(0)}L${x(0)},${y(0)}Z" fill="url(#${gid})"/>
       <path d="${line}" fill="none" stroke="${ACCENT()}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
       <line class="sx-cross" x1="0" x2="0" y1="${T}" y2="${H - B}" visibility="hidden"/>
       <circle class="sx-cross-dot" r="5" fill="${ACCENT()}" visibility="hidden"/>
@@ -233,7 +235,7 @@
       const p = pts[i];
       cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); cross.setAttribute('visibility', 'visible');
       dot.setAttribute('cx', x(i)); dot.setAttribute('cy', y(p[key])); dot.setAttribute('visibility', 'visible');
-      showTip(`<strong>${esc(p.label)}</strong><br>${nf0.format(p.visitors)} visiteurs · ${nf0.format(p.visits)} visites<br>${nf0.format(p.randos)} fiches · ${nf0.format(p.gpx)} GPX · ${nf0.format(p.actions)} actions`,
+      showTip(`<strong>${esc(p.label)}</strong><br>${tipText(p)}`,
         r.left + (x(i) / W) * r.width, r.top + (y(p[key]) / H) * r.height);
     };
     $('.sx-hit', svg).addEventListener('pointermove', move);
@@ -481,16 +483,19 @@
   }
 
   function drawHeat() {
+    $('#c-heat').innerHTML = heatHtml(data.heatmap, 'visite', 'Visites par jour et heure');
+  }
+  function heatHtml(h, unit, aria) {
     const days = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
     const full = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
-    const h = data.heatmap, top = Math.max(1, ...h.flat());
-    if (!h.flat().some((v) => v)) { $('#c-heat').innerHTML = empty(); return; }
+    const top = Math.max(1, ...h.flat());
+    if (!h.flat().some((v) => v)) return empty();
     const col = (v) => (v ? `color-mix(in oklab, ${ACCENT()} ${Math.round(12 + 88 * (v / top))}%, var(--c-surface-2))` : 'var(--c-surface-2)');
     const dayTot = h.map((r) => r.reduce((a, b) => a + b, 0));
-    $('#c-heat').innerHTML = `<div class="sx-heat" role="table" aria-label="Visites par jour et heure">
+    return `<div class="sx-heat" role="table" aria-label="${aria}">
       <div class="sx-heat__row sx-heat__row--head" role="row"><span></span>${[...Array(24)].map((_, i) => `<span class="sx-heat__h">${i % 3 === 0 ? `${i}h` : ''}</span>`).join('')}<span class="sx-heat__tot">Total</span></div>
       ${h.map((row, d) => `<div class="sx-heat__row" role="row"><span class="sx-heat__d">${days[d]}</span>${row.map((v, hr) => `<span class="sx-heat__c" style="background:${col(v)}"
-        data-tip="${esc(`<strong>${full[d]}, ${hr} h – ${hr + 1} h</strong><br>${nf0.format(v)} visite${v > 1 ? 's' : ''}`)}"></span>`).join('')}<span class="sx-heat__tot">${nf0.format(dayTot[d])}</span></div>`).join('')}
+        data-tip="${esc(`<strong>${full[d]}, ${hr} h – ${hr + 1} h</strong><br>${nf0.format(v)} ${unit}${v > 1 ? 's' : ''}`)}"></span>`).join('')}<span class="sx-heat__tot">${nf0.format(dayTot[d])}</span></div>`).join('')}
     </div>`;
   }
 
@@ -533,6 +538,93 @@
         : 'Villes et hébergeurs : bases DB-IP City Lite et ASN Lite (CC BY 4.0).'} Installées sur le serveur.` + ' <button type="button" class="btn btn--ghost btn--sm" id="sx-geo">Mettre à jour les bases</button>'
       : '<button type="button" class="btn btn--primary btn--sm" id="sx-geo">Installer les bases des villes et des hébergeurs</button> pour voir d\'où viennent les visiteurs et écarter les pays inhabituels et les centres de données (1 à 2 minutes, à refaire une fois par mois).';
   }
+
+  // ------------------------------------------------------------ Onglet du blog : clics sur les audios (mp3)
+  // des articles, envoyés par assets/blog-suivi.js (amené sur le blog par le compteur intégré).
+  const when = (ts) => new Date(ts.replace(' ', 'T')).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const DEV = { mobile: '📱', desktop: '💻', tablet: '📲' };
+  // « PRESENTATION - Audio 2'34" » -> « Présentation » ; sans mot avant « Audio » : « Audio ».
+  const audioKind = (text) => {
+    const k = String(text || '').replace(/[\s\-–—:·|]*\b(audio|mp3)\b.*$/i, '').trim();
+    return k ? k.charAt(0).toUpperCase() + k.slice(1).toLowerCase() : 'Audio';
+  };
+  const randoDate = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d || '')
+    ? new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '<span class="sx-muted">–</span>');
+  const extLink = (url, text) => (/^https?:\/\//i.test(url || '') ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${text}</a>` : text);
+  function drawBlog() {
+    const b = data.blog;
+    $('#sx-tabs').hidden = !b;
+    if (!b) { state.tab = 'site'; return; }
+    $('#sx-tab-blog').textContent = b.name;
+    const k = b.kpis, p = b.prev, pts = data.series.points, per = data.period;
+    const s = (n) => (n > 1 ? 's' : '');
+    const best = b.audios[0];
+    $('#sb-summary').innerHTML = k.clicks
+      ? `${per.label} : <strong>${nf0.format(k.clicks)}</strong> clic${s(k.clicks)} sur les audios du blog, par <strong>${nf0.format(k.people)}</strong> personne${s(k.people)}, pour <strong>${nf0.format(k.audios)}</strong> audio${s(k.audios)} différent${s(k.audios)}.${best ? ` Le plus écouté : <strong>${esc(best.article || best.text)}</strong>${best.file ? ` (${esc(best.file)})` : ''}.` : ''}`
+      : `${per.label} : aucun clic sur un audio du blog.`;
+    const rate = k.widget ? (100 * k.clicks) / k.widget : 0, prate = p.widget ? (100 * p.clicks) / p.widget : 0;
+    const tiles = [
+      ['Clics sur les audios', nf0.format(k.clicks), delta(k.clicks, p.clicks), spark(pts.map((x) => x.mp3)), 'Clics sur un lien audio d\'un article du blog (« PRESENTATION - Audio… », « RESUME - Audio… », fichier mp3) ou lectures d\'un lecteur audio.'],
+      ['Personnes', nf0.format(k.people), delta(k.people, p.people), '', 'Personnes différentes, comptées jour par jour : aucun cookie n\'est posé sur le blog.'],
+      ['Audios différents', nf0.format(k.audios), delta(k.audios, p.audios), '', 'Nombre d\'audios différents cliqués au moins une fois.'],
+      ['Randos concernées', nf0.format(k.articles), delta(k.articles, p.articles), '', 'Nombre de randos (articles du blog) dont un audio a été cliqué.'],
+      ['Pages du blog vues', nf0.format(k.widget), delta(k.widget, p.widget), spark(pts.map((x) => x.widget)), 'Affichages du compteur de km sur le blog : chaque page du blog ouverte avec le compteur.'],
+      ['Clics pour 100 pages vues', nf1.format(rate), delta(rate, prate), '', 'Clics sur un audio rapportés aux pages du blog affichées avec le compteur.'],
+    ];
+    $('#sb-kpis').innerHTML = tiles.map(([t, v, d, sp, help]) => `<div class="sx-kpi" data-tip="${esc(esc(help))}">
+      <span class="sx-kpi__t">${t}</span><span class="sx-kpi__v">${v}</span>${d}${sp}</div>`).join('');
+
+    // Audios, du plus cliqué au moins cliqué
+    const top = Math.max(1, ...b.audios.map((a) => a.n));
+    $('#cb-audios').innerHTML = b.audios.length ? `<table class="sx-table">
+      <thead><tr><th scope="col">#</th><th scope="col">Date de la rando</th><th scope="col">Rando</th><th scope="col">Audio</th><th scope="col">Fichier</th><th scope="col" class="num">Clics</th><th scope="col" class="num">Personnes</th><th scope="col">Dernier clic</th></tr></thead>
+      <tbody>${b.audios.map((a, i) => `<tr><td class="rank">${i + 1}</td>
+        <td class="nowrap">${randoDate(a.rdate)}</td>
+        <td class="sx-wrap">${extLink(a.url, esc(a.article || 'Article inconnu'))}<span class="sx-inline-bar" style="width:${(100 * a.n) / top}%"></span></td>
+        <td>${esc(a.text || 'Audio')}</td><td>${extLink(a.href, esc(a.file || 'Ouvrir l\'audio'))}</td>
+        <td class="num">${nf0.format(a.n)}</td><td class="num">${nf0.format(a.people)}</td><td class="nowrap">${when(a.last)}</td></tr>`).join('')}</tbody></table>`
+      : empty('Aucun clic sur un audio du blog pendant cette période.');
+
+    $('#cb-articles').innerHTML = bars(b.articles.map(([t, n]) => [t, n]), { max: 15, color: CAT[0] });
+    const kinds = new Map();
+    for (const [text, n] of b.kinds) kinds.set(audioKind(text), (kinds.get(audioKind(text)) || 0) + n);
+    const PAGES = { accueil: 'Page d\'accueil du blog', article: 'Page d\'un article', page: 'Page fixe du blog', liste: 'Recherche, libellé ou archives' };
+    $('#cb-kinds').innerHTML = k.clicks
+      ? `${bars([...kinds].sort((x, y) => y[1] - x[1]), { max: 8, color: CAT[2] })}<h3 class="sx-sub">Où le clic a eu lieu</h3>${bars(b.pages.map(([pg, n]) => [PAGES[pg] || pg, n]), { color: CAT[3] })}`
+      : empty();
+    $('#cb-devices').innerHTML = k.clicks
+      ? `${donut(b.devices, { labels: { mobile: 'Téléphone', desktop: 'Ordinateur', tablet: 'Tablette' }, center: 'clics' })}<h3 class="sx-sub">Navigateurs</h3>${bars(b.browsers, { max: 6, color: CAT[1] })}`
+      : empty();
+    $('#cb-cities').innerHTML = b.cities.length
+      ? bars(b.cities.map(([city, n, cc]) => [`${flag(cc)} ${city}`, n]), { max: 15 })
+      : empty(k.clicks && !data.geo_ready ? 'Base des villes pas encore installée sur le serveur (bouton en bas de page).' : undefined);
+    $('#cb-heat').innerHTML = heatHtml(b.heatmap, 'clic', 'Clics sur les audios par jour et heure');
+    $('#cb-log').innerHTML = b.log.length ? `<table class="sx-table sx-table--log">
+      <thead><tr><th scope="col">Quand</th><th scope="col">Date de la rando</th><th scope="col">Rando</th><th scope="col">Audio</th><th scope="col">Fichier</th><th scope="col">Page</th><th scope="col">Où</th></tr></thead>
+      <tbody>${b.log.map((r) => `<tr><td class="nowrap">${when(r.ts)}</td><td class="nowrap">${randoDate(r.rdate)}</td><td class="sx-wrap">${extLink(r.url, esc(r.article || 'Article inconnu'))}</td>
+        <td>${esc(r.text || 'Audio')}</td><td>${extLink(r.href, esc(r.file || 'Ouvrir l\'audio'))}</td><td>${esc({ accueil: 'Accueil', article: 'Article', page: 'Page', liste: 'Liste' }[r.page] || '–')}</td>
+        <td><span aria-hidden="true">${DEV[r.device] || ''}</span> ${flag(r.country)} ${esc(r.city || 'Ville inconnue')} <small class="sx-muted">${esc(r.browser)}</small></td></tr>`).join('')}</tbody></table>`
+      : empty('Aucun clic sur un audio du blog pendant cette période.');
+    $('#sb-note').innerHTML = `Les clics sont relevés sur ${extLink(b.url, esc(b.url.replace(/^https?:\/\//, '')))} par le compteur de km intégré au blog : ils ne sont comptés que sur les pages où le compteur s'affiche. Un clic ouvre l'audio ; il ne dit pas s'il a été écouté jusqu'au bout.`;
+    drawBlogEvo();
+  }
+  function drawBlogEvo() {
+    if (!data || !data.blog || state.tab !== 'blog') return; // dessinée quand l'onglet est visible (largeur connue)
+    lineChart($('#cb-evo'), data.series.points, 'mp3', 'Évolution des clics sur les audios du blog',
+      (pt) => `${nf0.format(pt.mp3)} clic${pt.mp3 > 1 ? 's' : ''} sur un audio<br>${nf0.format(pt.widget)} page${pt.widget > 1 ? 's' : ''} du blog vue${pt.widget > 1 ? 's' : ''}`);
+  }
+  function paintTabs() {
+    const tab = data && data.blog && state.tab === 'blog' ? 'blog' : 'site';
+    for (const t of $$('#sx-tabs [data-tab]')) t.setAttribute('aria-selected', String(t.dataset.tab === tab));
+    $('#sx-pane-site').hidden = tab !== 'site';
+    $('#sx-pane-blog').hidden = tab !== 'blog';
+    if (tab === 'blog') drawBlogEvo(); else if (data) drawEvo();
+  }
+  $('#sx-tabs').addEventListener('click', (e) => {
+    const t = e.target.closest('[data-tab]');
+    if (!t) return;
+    state.tab = t.dataset.tab; save(); paintTabs();
+  });
 
   // Installation de la base des villes, par petites étapes (temps limité par requête chez l'hébergeur)
   document.addEventListener('click', async (e) => {
@@ -639,6 +731,7 @@
     }
     drawSummary(); drawKpis(); drawEvo(); drawFunnel(); drawActions(); drawRandos(); drawByRando(); drawLists();
     drawSources(); drawGeo(); drawTech(); drawHeat(); drawRecent(); drawMisc(); drawControle();
+    drawBlog(); paintTabs();
     live();
   }
 
@@ -652,7 +745,7 @@
   }
 
   let resizeT;
-  addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => data && drawEvo(), 150); });
+  addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (data) { if (state.tab === 'blog' && data.blog) drawBlogEvo(); else drawEvo(); } }, 150); });
 
   if (token) start(); else showLogin();
 })();

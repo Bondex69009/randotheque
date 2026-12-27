@@ -38,6 +38,10 @@ Le bouton « Intégrer », à côté du compteur, donne un code HTML (balise `<i
 Blogger, dans Mise en page > Ajouter un gadget > HTML/JavaScript. Le compteur affiché sur le blog (`compteur.html`,
 qui lit le petit fichier `data/compteur.js`) se met à jour à chaque publication du site.
 
+Ce même code charge `assets/promeneur.js` sur le blog, qui y amène aussi `assets/blog-suivi.js` : chaque clic sur un
+audio (mp3) d'un article est compté dans l'onglet « Blog Godillots » de l'espace stats, avec la rando, sa date et le
+nom du fichier. Rien à recoller dans Blogger.
+
 Les autres chiffres du haut de page (randonnées, kilomètres, dénivelé, années) suivent les filtres et la recherche,
 avec une animation de compteur à chaque changement.
 

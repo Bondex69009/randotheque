@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="../assets/style.css">
-  <link rel="stylesheet" href="stats-admin.css?v=11">
+  <link rel="stylesheet" href="stats-admin.css?v=12">
 </head>
 <body class="sx">
   <header class="site-header">
@@ -63,6 +63,13 @@
         </div>
       </div>
 
+      <!-- Onglets : la Randothèque, et le blog du club quand le site en a un (clics sur ses audios) -->
+      <div class="sx-seg sx-tabs" id="sx-tabs" role="tablist" aria-label="Données affichées" hidden>
+        <button type="button" role="tab" id="sx-tab-site" data-tab="site" aria-controls="sx-pane-site" aria-selected="true">Randothèque</button>
+        <button type="button" role="tab" id="sx-tab-blog" data-tab="blog" aria-controls="sx-pane-blog" aria-selected="false">Blog</button>
+      </div>
+
+      <div class="sx-pane" id="sx-pane-site" role="tabpanel" aria-labelledby="sx-tab-site">
       <div class="sx-live" id="sx-live" aria-live="polite"></div>
 
       <p class="sx-summary" id="sx-summary"></p>
@@ -246,6 +253,59 @@
         <div class="sx-table-wrap" id="c-controle"></div>
       </section>
 
+      </div>
+
+      <!-- Onglet du blog : clics sur les audios (mp3) des articles, envoyés par assets/blog-suivi.js -->
+      <div class="sx-pane" id="sx-pane-blog" role="tabpanel" aria-labelledby="sx-tab-blog" hidden>
+        <p class="sx-summary" id="sb-summary"></p>
+
+        <section class="sx-kpis" id="sb-kpis" aria-label="Indicateurs clés du blog"></section>
+
+        <section class="sx-card sx-card--wide" aria-labelledby="tb-evo">
+          <header class="sx-card__head"><h2 class="sx-card__title" id="tb-evo">Clics sur les audios</h2></header>
+          <div class="sx-chart" id="cb-evo"></div>
+        </section>
+
+        <section class="sx-card sx-card--wide" aria-labelledby="tb-audios">
+          <header class="sx-card__head"><h2 class="sx-card__title" id="tb-audios">Audios les plus écoutés</h2></header>
+          <div class="sx-table-wrap" id="cb-audios"></div>
+        </section>
+
+        <div class="sx-grid">
+          <section class="sx-card" aria-labelledby="tb-articles">
+            <header class="sx-card__head"><h2 class="sx-card__title" id="tb-articles">Randos dont l'audio est le plus écouté</h2></header>
+            <div id="cb-articles"></div>
+          </section>
+          <section class="sx-card" aria-labelledby="tb-kinds">
+            <header class="sx-card__head"><h2 class="sx-card__title" id="tb-kinds">Type d'audio et page du blog</h2></header>
+            <div id="cb-kinds"></div>
+          </section>
+        </div>
+
+        <div class="sx-grid">
+          <section class="sx-card" aria-labelledby="tb-devices">
+            <header class="sx-card__head"><h2 class="sx-card__title" id="tb-devices">Appareils et navigateurs</h2></header>
+            <div id="cb-devices"></div>
+          </section>
+          <section class="sx-card" aria-labelledby="tb-cities">
+            <header class="sx-card__head"><h2 class="sx-card__title" id="tb-cities">Villes</h2></header>
+            <div id="cb-cities"></div>
+          </section>
+        </div>
+
+        <section class="sx-card sx-card--wide" aria-labelledby="tb-heat">
+          <header class="sx-card__head"><h2 class="sx-card__title" id="tb-heat">Jours et heures d'écoute</h2></header>
+          <div id="cb-heat"></div>
+        </section>
+
+        <section class="sx-card sx-card--wide" aria-labelledby="tb-log">
+          <header class="sx-card__head"><h2 class="sx-card__title" id="tb-log">Derniers clics</h2></header>
+          <div class="sx-table-wrap" id="cb-log"></div>
+        </section>
+
+        <p class="sx-note" id="sb-note"></p>
+      </div>
+
       <footer class="sx-foot">
         <p><strong>Mesure.</strong> Deux cookies sur l'appareil des visiteurs (13 mois) : <code>rt_vid</code>, identifiant aléatoire qui reconnaît un visiteur d'un jour à l'autre, et <code>rt_geo</code>, la position donnée par le navigateur (demandée une seule fois ; « non » si elle est refusée). Avec cette position, la commune est retrouvée par la Géoplateforme IGN (Nominatim hors de France) ; sinon la ville vient de l'adresse IP. Les adresses IP ne sont pas enregistrées. Si le navigateur bloque les cookies, le visiteur est compté jour par jour (empreinte anonyme du jour). Les robots, outils automatiques, navigateurs non standard, visites depuis des pays inhabituels ou des centres de données sont écartés. Données effacées au bout de 25 mois.</p>
         <p id="sx-geo-note"></p>
@@ -254,6 +314,6 @@
   </main>
 
   <div class="sx-tip" id="sx-tip" role="tooltip" hidden></div>
-  <script src="stats-admin.js?v=12"></script>
+  <script src="stats-admin.js?v=13"></script>
 </body>
 </html>

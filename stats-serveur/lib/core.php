@@ -66,7 +66,9 @@ function sm_db() {
 	$db->exec( 'PRAGMA journal_mode = WAL' );
 	$db->exec( 'PRAGMA synchronous = NORMAL' );
 
-	// Une ligne = une page vue (type 1), une action (type 2) ou un affichage du compteur sur le blog (type 3).
+	// Une ligne = une page vue (type 1), une action (type 2), un affichage du compteur sur le blog (type 3)
+	// ou un clic sur un audio du blog (type 4 : label = rando ou titre de l'article, url = adresse de l'article,
+	// ref = lien audio, btn = son texte, rdate = date de la rando, fname = nom du fichier audio).
 	// visitor : empreinte du cookie rt_vid (durable), ou empreinte du jour si le navigateur refuse les cookies.
 	$db->exec(
 		"CREATE TABLE IF NOT EXISTS hits (
@@ -109,6 +111,7 @@ function sm_db() {
 		CREATE TABLE IF NOT EXISTS tokens (hash TEXT PRIMARY KEY, expires INTEGER NOT NULL);
 		CREATE TABLE IF NOT EXISTS login_fails (k TEXT NOT NULL, ts INTEGER NOT NULL);
 		CREATE TABLE IF NOT EXISTS geocache (k TEXT PRIMARY KEY, cc TEXT NOT NULL, city TEXT NOT NULL, ts INTEGER NOT NULL);
+		CREATE TABLE IF NOT EXISTS blog_files (ref TEXT PRIMARY KEY, name TEXT NOT NULL, ts INTEGER NOT NULL);
 "
 	);
 	// Colonnes ajoutées au fil des versions (une base déjà créée en ligne les reçoit ici).
@@ -126,6 +129,9 @@ function sm_db() {
 		'geo'       => "TEXT NOT NULL DEFAULT ''",      // 'gps' (navigateur) ou 'ip'
 		'acc'       => 'INTEGER NOT NULL DEFAULT 0',    // précision de la position GPS, en mètres
 		'ret'       => 'INTEGER NOT NULL DEFAULT 0',    // 1 = nouveau visiteur, 2 = revenant (cookie), 0 = inconnu
+		'url'       => "TEXT NOT NULL DEFAULT ''",      // clic sur un audio du blog : adresse de l'article
+		'rdate'     => "TEXT NOT NULL DEFAULT ''",      // … date de la rando (AAAA-MM-JJ)
+		'fname'     => "TEXT NOT NULL DEFAULT ''",      // … nom du fichier audio (« Presentation-Les Bambous.mp3 »)
 	);
 	foreach ( $add as $col => $def ) {
 		if ( ! in_array( $col, $have, true ) ) {
@@ -269,6 +275,19 @@ function sm_ip_day_key( $ip ) {
  * CORS : seuls les sites déclarés dans config.php peuvent parler au serveur
  * ---------------------------------------------------------------------- */
 
+/** Adresses des blogs déclarés dans config.php (sites > blog > origins) : site => liste. */
+function sm_blog_origins( $site = null ) {
+	$out = array();
+	foreach ( (array) sm_cfg( 'sites' ) as $key => $s ) {
+		if ( null === $site || $key === $site ) {
+			foreach ( (array) ( $s['blog']['origins'] ?? array() ) as $o ) {
+				$out[] = rtrim( (string) $o, '/' );
+			}
+		}
+	}
+	return $out;
+}
+
 function sm_cors() {
 	$origin = (string) ( $_SERVER['HTTP_ORIGIN'] ?? '' );
 	if ( '' === $origin ) {
@@ -276,7 +295,8 @@ function sm_cors() {
 	}
 	// Même adresse que le serveur (les deux sites et /stats/ partagent le sous-domaine), ou adresse déclarée.
 	$same = strtolower( (string) parse_url( $origin, PHP_URL_HOST ) . ( parse_url( $origin, PHP_URL_PORT ) ? ':' . parse_url( $origin, PHP_URL_PORT ) : '' ) ) === strtolower( (string) ( $_SERVER['HTTP_HOST'] ?? '' ) );
-	if ( ! $same && ! in_array( rtrim( $origin, '/' ), (array) sm_cfg( 'allowed_origins' ), true ) ) {
+	// Les blogs n'envoient que les clics sur leurs audios (vérifié dans sm_collect).
+	if ( ! $same && ! in_array( rtrim( $origin, '/' ), array_merge( (array) sm_cfg( 'allowed_origins' ), sm_blog_origins() ), true ) ) {
 		sm_done( 403 );
 	}
 	header( 'Access-Control-Allow-Origin: ' . $origin );
