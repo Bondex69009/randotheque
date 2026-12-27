@@ -69,7 +69,11 @@ function sm_geo_lookup( $ip ) {
 	// Coordonnées du centre de la ville (arrondies : jamais plus précises que la commune).
 	$lat = isset( $rec['location']['latitude'] ) ? round( (float) $rec['location']['latitude'], 2 ) : null;
 	$lon = isset( $rec['location']['longitude'] ) ? round( (float) $rec['location']['longitude'], 2 ) : null;
-	return array( substr( $cc, 0, 2 ), mb_substr( (string) $city, 0, 100 ), $lat, $lon );
+	// Région (ou département) : sert de repli quand la base ne connaît pas la ville (réseaux mobiles surtout).
+	$subs   = (array) ( $rec['subdivisions'] ?? array() );
+	$sub    = $subs ? end( $subs ) : array();
+	$region = (string) ( $sub['names']['fr'] ?? $sub['names']['en'] ?? '' );
+	return array( substr( $cc, 0, 2 ), mb_substr( (string) $city, 0, 100 ), $lat, $lon, mb_substr( $region, 0, 80 ) );
 }
 
 /* -------------------------------------------------------------------------

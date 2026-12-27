@@ -306,6 +306,9 @@ function sm_blog_exclude_me( $site, $on = null ) {
 			'public'  => (bool) filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ),
 			'country' => (string) $geo[0],
 			'city'    => (string) $geo[1],
+			'region'  => (string) ( $geo[4] ?? '' ),
+			'net'     => function_exists( 'sm_asn_lookup' ) ? (string) sm_asn_lookup( $ip )[1] : '',
+			'src'     => (string) sm_get( 'geo_src_city', 'dbip' ),
 		),
 	);
 }

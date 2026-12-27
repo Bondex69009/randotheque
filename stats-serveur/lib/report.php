@@ -490,8 +490,15 @@ function sm_blog_report( $site, $w, $wprev ) {
 		),
 		// Combien de relevés du blog ont reçu un pays, une ville (diagnostic de la localisation par IP).
 		'located'  => array_map( 'intval', sm_q( "SELECT COUNT(*) AS total, SUM(country <> '') AS country, SUM(city <> '') AS city FROM hits WHERE $w AND type = 4" )->fetch() ),
+		// Opérateurs des relevés sans ville (relevés récents seulement : l'opérateur n'était pas noté avant).
+		'nocity'   => array_map(
+			function ( $r ) {
+				return array( $r['k'], (int) $r['n'] );
+			},
+			sm_all( "SELECT src_name AS k, COUNT(*) AS n FROM hits WHERE $w AND type = 4 AND city = '' AND src_name <> '' GROUP BY src_name ORDER BY n DESC LIMIT 8" )
+		),
 		'heatmap'  => $heat,
-		'log'      => sm_all( "SELECT ts, $kind AS kind, label AS article, url, ref AS href, btn AS text, rdate, fname AS file, landing AS page, city, country, device, browser FROM hits WHERE $wb ORDER BY id DESC LIMIT 300" ),
+		'log'      => sm_all( "SELECT ts, $kind AS kind, label AS article, url, ref AS href, btn AS text, rdate, fname AS file, landing AS page, city, country, src_name AS net, device, browser FROM hits WHERE $wb ORDER BY id DESC LIMIT 300" ),
 	);
 }
 

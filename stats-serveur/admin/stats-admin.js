@@ -636,6 +636,7 @@
     $('#cb-cities').insertAdjacentHTML('beforeend', `<p class="sx-note">${lc.total
       ? `Sur ${nf0.format(lc.total)} relevé${s(lc.total)} du blog : ville trouvée pour ${nf0.format(lc.city)}, pays pour ${nf0.format(lc.country)}.` : ''}
       ${data.geo_ready ? '' : '<strong>La base des villes n\'est pas installée sur le serveur</strong> : bouton « Installer les bases » en bas de page.'}
+      ${(b.nocity || []).length ? `Relevés sans ville, par opérateur : ${b.nocity.map(([o, n]) => `${esc(o)} (${nf0.format(n)})`).join(', ')}.` : ''}
       <span id="sb-geo-test"></span></p>`);
     $('#cb-heat').innerHTML = heatHtml(b.heatmap, 'clic', 'Clics sur le blog par jour et heure');
     $('#sb-note').innerHTML = `Relevé sur ${extLink(b.url, esc(b.url.replace(/^https?:\/\//, '')))} par le compteur de km intégré au blog : rien n'est compté sur une page où le compteur ne s'affiche pas. Les robots, faux navigateurs, pays inhabituels et centres de données sont écartés, comme pour le site. Un clic ouvre le lien ; il ne dit pas si l'audio a été écouté ou le fichier enregistré. Pour une vidéo ou un survol 3D, c'est le premier clic dans son cadre qui est compté.`;
@@ -660,7 +661,7 @@
       <thead><tr><th scope="col">Quand</th><th scope="col">Nature</th><th scope="col">Date</th><th scope="col">Rando</th><th scope="col">Lien</th><th scope="col">Ville</th><th scope="col">Appareil</th></tr></thead>
       <tbody>${log.map((r) => `<tr><td class="nowrap">${when(r.ts)}</td><td>${chip(r.kind)}</td><td class="nowrap">${randoDate(r.rdate)}</td>
         <td class="sx-wrap">${r.article ? extLink(r.url, esc(r.article)) : '<span class="sx-muted">hors article</span>'}</td>
-        <td>${what(r)}</td><td>${flag(r.country)} ${esc(r.city || 'Ville inconnue')}</td>
+        <td>${what(r)}</td><td>${flag(r.country)} ${esc(r.city || 'Ville inconnue')}${r.net ? ` <small class="sx-muted">${esc(r.net)}</small>` : ''}</td>
         <td><span aria-hidden="true">${DEV[r.device] || ''}</span> <small class="sx-muted">${esc(r.browser)}</small></td></tr>`).join('')}</tbody></table>`
       : empty('Aucun clic de cette nature pendant cette période.');
   }
@@ -692,7 +693,7 @@
       paintMe(r);
       const g = r.geo, t = $('#sb-geo-test');
       if (g && t) {
-        t.innerHTML = `Essai sur votre connexion (${esc(g.ip)}) : ${!g.ready ? 'base des villes absente du serveur'
+        t.innerHTML = `Base des villes : ${g.src === 'maxmind' ? 'GeoLite2 (MaxMind)' : 'DB-IP'}. Essai sur votre connexion (${esc(g.ip)}${g.net ? `, ${esc(g.net)}` : ''}) : ${!g.ready ? 'base des villes absente du serveur'
           : !g.public ? 'le serveur ne voit pas votre adresse publique'
             : g.city ? `localisée à <strong>${esc(g.city)}</strong> ${flag(g.country)}`
               : g.country ? `pays trouvé ${flag(g.country)}, mais pas la ville (adresse absente de la base des villes)` : 'adresse inconnue de la base des villes'}.`;

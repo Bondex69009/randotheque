@@ -257,7 +257,10 @@ function sm_collect() {
 			'browser' => sm_browser( $ua ),
 			'os'      => sm_os( $ua, $touch ),
 			'country' => $geo[0],
-			'city'    => $geo[1],
+			// Ville d'après l'adresse IP ; si la base ne la connaît pas (réseau mobile…), la région.
+			'city'    => '' !== $geo[1] ? $geo[1] : ( '' !== ( $geo[4] ?? '' ) ? $geo[4] . ' (région)' : '' ),
+			// Opérateur du réseau (Orange, Free, SFR…) : dit d'où vient un relevé sans ville.
+			'src_name' => mb_substr( (string) ( $asn[1] ?? '' ), 0, 100 ),
 		);
 		sm_insert( $row );
 		sm_daily_maintenance();
