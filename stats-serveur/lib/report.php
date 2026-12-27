@@ -488,6 +488,8 @@ function sm_blog_report( $site, $w, $wprev ) {
 			},
 			sm_all( "SELECT city, country, SUM(event <> 'blog_view') AS n, SUM(event = 'blog_view') AS views FROM hits WHERE $w AND type = 4 AND city <> '' GROUP BY city, country ORDER BY n DESC, views DESC LIMIT 30" )
 		),
+		// Combien de relevés du blog ont reçu un pays, une ville (diagnostic de la localisation par IP).
+		'located'  => array_map( 'intval', sm_q( "SELECT COUNT(*) AS total, SUM(country <> '') AS country, SUM(city <> '') AS city FROM hits WHERE $w AND type = 4" )->fetch() ),
 		'heatmap'  => $heat,
 		'log'      => sm_all( "SELECT ts, $kind AS kind, label AS article, url, ref AS href, btn AS text, rdate, fname AS file, landing AS page, city, country, device, browser FROM hits WHERE $wb ORDER BY id DESC LIMIT 300" ),
 	);

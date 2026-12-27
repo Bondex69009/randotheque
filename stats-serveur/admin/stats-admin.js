@@ -631,6 +631,12 @@
       ? `${bars(b.cities.map(([city, n, cc, views]) => [`${flag(cc)} ${city}`, n + views, `${nf0.format(n)} clic${s(n)} · ${nf0.format(views)} page${s(views)} affichée${s(views)}`]), { max: 25 })}
         <p class="sx-note">Villes trouvées d'après l'adresse IP (qui n'est pas enregistrée) : clics et pages affichées réunis.</p>`
       : empty(!data.geo_ready ? 'Base des villes pas encore installée sur le serveur (bouton en bas de page).' : undefined);
+    // Diagnostic : part des relevés localisés, et essai sur la connexion en cours (rempli par drawMe)
+    const lc = b.located || { total: 0, country: 0, city: 0 };
+    $('#cb-cities').insertAdjacentHTML('beforeend', `<p class="sx-note">${lc.total
+      ? `Sur ${nf0.format(lc.total)} relevé${s(lc.total)} du blog : ville trouvée pour ${nf0.format(lc.city)}, pays pour ${nf0.format(lc.country)}.` : ''}
+      ${data.geo_ready ? '' : '<strong>La base des villes n\'est pas installée sur le serveur</strong> : bouton « Installer les bases » en bas de page.'}
+      <span id="sb-geo-test"></span></p>`);
     $('#cb-heat').innerHTML = heatHtml(b.heatmap, 'clic', 'Clics sur le blog par jour et heure');
     $('#sb-note').innerHTML = `Relevé sur ${extLink(b.url, esc(b.url.replace(/^https?:\/\//, '')))} par le compteur de km intégré au blog : rien n'est compté sur une page où le compteur ne s'affiche pas. Les robots, faux navigateurs, pays inhabituels et centres de données sont écartés, comme pour le site. Un clic ouvre le lien ; il ne dit pas si l'audio a été écouté ou le fichier enregistré. Pour une vidéo ou un survol 3D, c'est le premier clic dans son cadre qui est compté.`;
     drawBlogEvo();
@@ -684,6 +690,13 @@
       let r = await api('blogme');
       if (!r.excluded && meWanted()) r = await api('blogme', { method: 'POST', body: { on: true } }); // adresse changée
       paintMe(r);
+      const g = r.geo, t = $('#sb-geo-test');
+      if (g && t) {
+        t.innerHTML = `Essai sur votre connexion (${esc(g.ip)}) : ${!g.ready ? 'base des villes absente du serveur'
+          : !g.public ? 'le serveur ne voit pas votre adresse publique'
+            : g.city ? `localisée à <strong>${esc(g.city)}</strong> ${flag(g.country)}`
+              : g.country ? `pays trouvé ${flag(g.country)}, mais pas la ville (adresse absente de la base des villes)` : 'adresse inconnue de la base des villes'}.`;
+      }
       if (r.removed) load();
     } catch { /* silencieux */ }
   }

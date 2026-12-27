@@ -295,9 +295,18 @@ function sm_blog_exclude_me( $site, $on = null ) {
 	} else {
 		sm_q( 'UPDATE admin_ips SET seen = ? WHERE k = ?', array( time(), $k ) );
 	}
+	// Diagnostic de la localisation par l'adresse IP, sur la connexion en cours (rien n'est enregistré).
+	$geo = function_exists( 'sm_geo_lookup' ) ? sm_geo_lookup( $ip ) : array( '', '' );
 	return array(
 		'excluded' => sm_blog_excluded( $ip ),
 		'removed'  => $removed,
+		'geo'      => array(
+			'ready'   => function_exists( 'sm_geo_is_ready' ) && sm_geo_is_ready(),
+			'ip'      => '' === $ip ? 'aucune' : ( false !== strpos( $ip, ':' ) ? 'IPv6' : 'IPv4' ),
+			'public'  => (bool) filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ),
+			'country' => (string) $geo[0],
+			'city'    => (string) $geo[1],
+		),
 	);
 }
 
