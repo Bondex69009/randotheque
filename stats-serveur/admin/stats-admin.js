@@ -608,6 +608,39 @@
     $('#sb-note').innerHTML = `Les clics sont relevés sur ${extLink(b.url, esc(b.url.replace(/^https?:\/\//, '')))} par le compteur de km intégré au blog : ils ne sont comptés que sur les pages où le compteur s'affiche. Un clic ouvre l'audio ; il ne dit pas s'il a été écouté jusqu'au bout.`;
     drawBlogEvo();
   }
+  // Mes propres clics : la connexion d'où l'on consulte les stats peut être écartée des clics sur les audios.
+  // Le choix est retenu dans ce navigateur : si l'adresse de la connexion change (box redémarrée), elle est
+  // de nouveau écartée au passage suivant dans l'espace stats.
+  const ME_KEY = 'rt-stats-blog-me';
+  const meWanted = () => { try { return localStorage.getItem(ME_KEY) === '1'; } catch { return false; } };
+  function paintMe(r, msg = '') {
+    $('#sb-me').innerHTML = `${r.excluded
+      ? 'Vos clics sur les audios du blog, faits depuis cette connexion, <strong>ne sont pas comptés</strong>.'
+      : 'Vos clics sur les audios du blog, faits depuis cette connexion, sont comptés comme ceux de tout le monde.'}
+      <button type="button" class="btn btn--ghost btn--sm" id="sb-me-btn" data-on="${r.excluded ? '0' : '1'}">${r.excluded ? 'Les compter à nouveau' : 'Ne pas compter mes clics'}</button>${msg ? ` ${msg}` : ''}`;
+  }
+  async function drawMe() {
+    if (!data || !data.blog) return;
+    try {
+      let r = await api('blogme');
+      if (!r.excluded && meWanted()) r = await api('blogme', { method: 'POST', body: { on: true } }); // adresse changée
+      paintMe(r);
+      if (r.removed) load();
+    } catch { /* silencieux */ }
+  }
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('#sb-me-btn');
+    if (!b) return;
+    b.disabled = true;
+    const on = b.dataset.on === '1';
+    try {
+      const r = await api('blogme', { method: 'POST', body: { on } });
+      try { if (on) localStorage.setItem(ME_KEY, '1'); else localStorage.removeItem(ME_KEY); } catch { /* rien */ }
+      paintMe(r, on && r.removed ? `<span class="sx-muted">${nf0.format(r.removed)} clic${r.removed > 1 ? 's' : ''} d'aujourd'hui retiré${r.removed > 1 ? 's' : ''}.</span>` : '');
+      if (r.removed) load();
+    } catch (err) { b.disabled = false; b.textContent = `Échec : ${err.message}. Réessayer`; }
+  });
+
   function drawBlogEvo() {
     if (!data || !data.blog || state.tab !== 'blog') return; // dessinée quand l'onglet est visible (largeur connue)
     lineChart($('#cb-evo'), data.series.points, 'mp3', 'Évolution des clics sur les audios du blog',
@@ -731,7 +764,7 @@
     }
     drawSummary(); drawKpis(); drawEvo(); drawFunnel(); drawActions(); drawRandos(); drawByRando(); drawLists();
     drawSources(); drawGeo(); drawTech(); drawHeat(); drawRecent(); drawMisc(); drawControle();
-    drawBlog(); paintTabs();
+    drawBlog(); paintTabs(); drawMe();
     live();
   }
 

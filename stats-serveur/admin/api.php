@@ -13,6 +13,8 @@
  *   POST api.php?a=logout               déconnexion
  *   GET  api.php?a=report&period=…      tableau de bord
  *   GET  api.php?a=live                 visiteurs des 5 dernières minutes
+ *   GET  api.php?a=blogme               clics sur les audios du blog : la connexion en cours est-elle écartée ?
+ *   POST api.php?a=blogme {on}          écarter (ou recompter) la connexion en cours
  *   POST api.php?a=geo  {step, kind}    installation des bases DB-IP, par étapes
  */
 
@@ -71,6 +73,15 @@ try {
 
 		case 'live':
 			sm_json( sm_live( $site ) );
+			break;
+
+		// Onglet du blog : ne pas compter les clics sur les audios faits depuis la connexion en cours.
+		case 'blogme':
+			$on = null;
+			if ( 'POST' === ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) {
+				$on = ! empty( sm_body()['on'] );
+			}
+			sm_json( sm_blog_exclude_me( $site, $on ) );
 			break;
 
 		case 'geo':

@@ -267,6 +267,39 @@ function sm_admin_key( $ip ) {
 }
 
 /** Empreinte anonyme du jour d'une IP (le sel change chaque jour). */
+/**
+ * Connexions (réseau d'un gestionnaire) dont les clics sur les audios du blog ne sont pas comptés.
+ * Seule une empreinte de l'adresse est gardée (table admin_ips), jamais l'adresse elle-même ;
+ * elle est oubliée après 6 mois sans passage dans l'espace stats.
+ */
+function sm_blog_excluded( $ip ) {
+	return (bool) sm_q( 'SELECT 1 FROM admin_ips WHERE k = ?', array( sm_admin_key( $ip ) ) )->fetchColumn();
+}
+
+/**
+ * Lit ou règle l'exclusion de la connexion en cours ($on : true, false, ou null pour seulement lire).
+ * En l'activant, les clics du jour déjà comptés depuis cette connexion sont retirés (les jours
+ * précédents ne peuvent pas être retrouvés : l'adresse n'est pas enregistrée).
+ */
+function sm_blog_exclude_me( $site, $on = null ) {
+	$ip      = sm_ip();
+	$k       = sm_admin_key( $ip );
+	$removed = 0;
+	if ( true === $on ) {
+		sm_q( 'INSERT OR REPLACE INTO admin_ips (k, seen) VALUES (?, ?)', array( $k, time() ) );
+		$st = sm_q( 'DELETE FROM hits WHERE type = 4 AND site = ? AND day = ? AND ipk = ?', array( $site, date( 'Y-m-d' ), sm_ip_day_key( $ip ) ) );
+		$removed = $st->rowCount();
+	} elseif ( false === $on ) {
+		sm_q( 'DELETE FROM admin_ips WHERE k = ?', array( $k ) );
+	} else {
+		sm_q( 'UPDATE admin_ips SET seen = ? WHERE k = ?', array( time(), $k ) );
+	}
+	return array(
+		'excluded' => sm_blog_excluded( $ip ),
+		'removed'  => $removed,
+	);
+}
+
 function sm_ip_day_key( $ip ) {
 	return substr( hash( 'sha256', sm_salt() . '|ip|' . sm_ip_net( $ip ) ), 0, 16 );
 }

@@ -183,6 +183,10 @@ function sm_collect() {
 
 	// Clic sur un audio du blog : compté à part, sans visite ni cookie (visiteur = empreinte du jour).
 	if ( 'bl' === $kind ) {
+		// Connexion d'un gestionnaire qui a demandé à ne pas être comptée (onglet du blog de l'espace stats).
+		if ( sm_blog_excluded( $ip ) ) {
+			sm_done();
+		}
 		$href = sm_clean_text( $data['h'] ?? '', 300 );
 		if ( ! preg_match( '~^https?://[^\s]+$~i', $href ) ) {
 			sm_done();
