@@ -101,13 +101,19 @@ affichages du compteur sur le blog et visiteurs en temps réel.
 - **Toutes les interactions** : fiches, GPX, survols 3D, duels, partages, recherches, filtres, audios, et chaque lien
   externe rangé par destination (article du blog, album photos, vidéo Relive, Google Drive, itinéraire, autres sites),
   plus tous les autres clics et réglages (boutons, fond de carte…) et la profondeur de lecture des pages.
-- **Blog des Godillots** (onglet « Blog Godillots » de l'espace stats des Godillots) : clics sur les audios (mp3) des
-  articles du blog, avec pour chacun la rando, sa date et le nom du fichier. Le compteur intégré au blog charge
+- **Blog des Godillots** (onglet « Blog Godillots » de l'espace stats des Godillots) : tout ce qui est cliqué sur le
+  blog, avec pour chaque clic la rando de l'article, sa date, la ville (d'après l'IP) et, pour ce qui se télécharge,
+  le nom du fichier. Dans les articles : audios (mp3), GPX, cartes et profils, fiches d'effort (HKG), traces Google
+  Earth, vues du parking et points de départ (Maps), albums photos, photos agrandies, vidéos et survols 3D (premier
+  clic dans leur cadre), météo, documents. Autour : pages du menu, départements, articles ouverts, archives,
+  recherches, liens des colonnes ; et chaque page du blog affichée. Le compteur intégré au blog charge
   `assets/promeneur.js`, qui amène `assets/blog-suivi.js` sur la page du blog : le code collé dans Blogger ne change
-  pas. Le nom du fichier est lu une fois sur la page publique du fichier Google Drive ; la date et le nom de la rando
-  viennent du titre et de la première ligne de l'article. Pas de cookie sur le blog : une personne est comptée jour
-  par jour. En bas de l'onglet, « Ne pas compter mes clics » écarte les clics faits depuis la connexion d'où l'on
-  consulte les stats (seule une empreinte de l'adresse est gardée). L'adresse du blog est déclarée dans `stats-serveur/config.php` (`sites` > `ga` > `blog`).
+  pas. Le nom d'un fichier est lu une fois sur sa page publique Google Drive ; la date et le nom de la rando viennent
+  du titre et de la première ligne de l'article. Robots, faux navigateurs, pays inhabituels et centres de données
+  sont écartés comme pour le site. Pas de cookie sur le blog : une personne est comptée jour par jour. En bas de
+  l'onglet, « Ne pas compter mes clics » écarte la connexion d'où l'on consulte les stats (seule une empreinte de
+  l'adresse est gardée). L'adresse du blog est déclarée dans `stats-serveur/config.php` (`sites` > `ga` > `blog`) ;
+  la liste des natures de clic est dans `sm_blog_kinds()` (`stats-serveur/lib/collect.php`).
 - **Appareils** : navigateur et version, système et version, marque et modèle (quand le navigateur le donne),
   résolution et densité d'écran, type de réseau.
 - **Administrateur** : compté comme tout le monde.

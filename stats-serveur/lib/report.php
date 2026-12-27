@@ -115,7 +115,12 @@ function sm_series( $site, DateTimeImmutable $s, DateTimeImmutable $e ) {
 			SUM(type = 2 AND event = 'rando') AS randos,
 			SUM(type = 2 AND event = 'gpx') AS gpx,
 			SUM(type = 2) AS actions,
-			SUM(type = 4) AS mp3,
+			SUM(type = 4 AND event <> 'blog_view') AS bclicks,
+			SUM(type = 4 AND event = 'blog_mp3') AS mp3,
+			SUM(type = 4 AND event = 'blog_gpx') AS bgpx,
+			SUM(type = 4 AND event = 'blog_photos') AS bphotos,
+			SUM(type = 4 AND event IN ('blog_video','blog_survol')) AS bvideo,
+			SUM(type = 4 AND event = 'blog_view') AS bviews,
 			SUM(type = 3) AS widget
 		FROM hits WHERE $w GROUP BY day"
 	);
@@ -125,7 +130,7 @@ function sm_series( $site, DateTimeImmutable $s, DateTimeImmutable $e ) {
 	}
 
 	$months = array( 'janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.' );
-	$keys   = array( 'visitors', 'visits', 'pageviews', 'randos', 'gpx', 'actions', 'mp3', 'widget' );
+	$keys   = array( 'visitors', 'visits', 'pageviews', 'randos', 'gpx', 'actions', 'bclicks', 'mp3', 'bgpx', 'bphotos', 'bvideo', 'bviews', 'widget' );
 	$out    = array();
 	$cur    = $s;
 	while ( $cur < $e ) {
@@ -378,8 +383,9 @@ function sm_report( $site, $period, $from = '', $to = '' ) {
 }
 
 /**
- * Clics sur les audios (mp3) du blog d'un site, envoyés par assets/blog-suivi.js : null si le site n'a pas de blog.
- * Chaque clic porte la date de la rando (lue dans l'article) et le nom du fichier audio (lu sur Google Drive).
+ * Ce qui est cliqué sur le blog d'un site (assets/blog-suivi.js) : null si le site n'a pas de blog.
+ * Chaque clic porte la rando et sa date (lues dans l'article), le nom du fichier pour ce qui se télécharge,
+ * et la ville trouvée d'après l'adresse IP ; les robots et faux visiteurs sont écartés à la réception.
  * Une « personne » est comptée jour par jour (pas de cookie sur le blog).
  */
 function sm_blog_report( $site, $w, $wprev ) {
@@ -387,38 +393,42 @@ function sm_blog_report( $site, $w, $wprev ) {
 	if ( ! $blog ) {
 		return null;
 	}
-	$wb   = "$w AND type = 4";
+	$wb   = "$w AND type = 4 AND event <> 'blog_view'"; // les clics
+	$wv   = "$w AND type = 4 AND event = 'blog_view'";  // les pages affichées
+	$kind = "SUBSTR(event, 6)";
 	$kpis = function ( $where ) {
 		$r = sm_q(
-			"SELECT SUM(type = 4) AS clicks,
-				COUNT(DISTINCT CASE WHEN type = 4 THEN visitor || day END) AS people,
-				COUNT(DISTINCT CASE WHEN type = 4 THEN ref END) AS audios,
-				COUNT(DISTINCT CASE WHEN type = 4 AND label <> '' THEN label END) AS articles,
+			"SELECT SUM(type = 4 AND event <> 'blog_view') AS clicks,
+				COUNT(DISTINCT CASE WHEN type = 4 AND event <> 'blog_view' THEN visitor || day END) AS people,
+				SUM(type = 4 AND event = 'blog_mp3') AS mp3,
+				SUM(type = 4 AND event = 'blog_gpx') AS gpx,
+				SUM(type = 4 AND event = 'blog_photos') AS photos,
+				SUM(type = 4 AND event IN ('blog_video','blog_survol')) AS video,
+				SUM(type = 4 AND event = 'blog_view') AS views,
+				COUNT(DISTINCT CASE WHEN type = 4 AND event = 'blog_view' THEN visitor || day END) AS readers,
 				SUM(type = 3) AS widget
 			FROM hits WHERE $where"
 		)->fetch();
 		return array_map( 'intval', $r );
 	};
-	$top = function ( $col, $limit, $extra = '' ) use ( $wb ) {
+	$top = function ( $col, $limit, $extra = '', $where = null ) use ( $wb ) {
+		$where = $where ?: $wb;
 		return array_map(
 			function ( $r ) {
 				return array( $r['k'], (int) $r['n'] );
 			},
-			sm_all( "SELECT $col AS k, COUNT(*) AS n FROM hits WHERE $wb $extra GROUP BY $col ORDER BY n DESC LIMIT $limit" )
+			sm_all( "SELECT $col AS k, COUNT(*) AS n FROM hits WHERE $where $extra GROUP BY $col ORDER BY n DESC LIMIT $limit" )
 		);
 	};
-
-	// Chaque audio : article, texte du lien, clics, personnes, dernier clic.
-	$audios = sm_all(
-		"SELECT ref AS href, MAX(btn) AS text, MAX(label) AS article, MAX(url) AS url, MAX(rdate) AS rdate, MAX(fname) AS file,
-			COUNT(*) AS n, COUNT(DISTINCT visitor || day) AS people, MAX(ts) AS last
-		FROM hits WHERE $wb GROUP BY ref ORDER BY n DESC, last DESC LIMIT 100"
-	);
-	foreach ( $audios as &$a ) {
-		$a['n']      = (int) $a['n'];
-		$a['people'] = (int) $a['people'];
-	}
-	unset( $a );
+	$ints = function ( array $rows, array $keys ) {
+		foreach ( $rows as &$r ) {
+			foreach ( $keys as $k ) {
+				$r[ $k ] = (int) $r[ $k ];
+			}
+		}
+		unset( $r );
+		return $rows;
+	};
 
 	// Carte d'affluence des clics : jour de la semaine (lundi = 0) x heure.
 	$heat = array_fill( 0, 7, array_fill( 0, 24, 0 ) );
@@ -429,27 +439,57 @@ function sm_blog_report( $site, $w, $wprev ) {
 	return array(
 		'name'     => (string) ( $blog['name'] ?? 'Blog' ),
 		'url'      => (string) ( $blog['url'] ?? '' ),
+		'labels'   => sm_blog_kinds(),
 		'kpis'     => $kpis( $w ),
 		'prev'     => $kpis( $wprev ),
-		'audios'   => $audios,
-		'articles' => array_map(
+		// Par nature de clic : nombre et personnes.
+		'kinds'    => array_map(
 			function ( $r ) {
-				return array( $r['k'], (int) $r['n'], (string) $r['url'] );
+				return array( $r['k'], (int) $r['n'], (int) $r['people'] );
 			},
-			sm_all( "SELECT label AS k, COUNT(*) AS n, MAX(url) AS url FROM hits WHERE $wb AND label <> '' GROUP BY label ORDER BY n DESC LIMIT 30" )
+			sm_all( "SELECT $kind AS k, COUNT(*) AS n, COUNT(DISTINCT visitor || day) AS people FROM hits WHERE $wb GROUP BY event ORDER BY n DESC" )
 		),
-		'kinds'    => $top( 'btn', 300, "AND btn <> ''" ),
+		// Chaque lien cliqué : nature, rando, date, texte, fichier, clics, personnes, dernier clic.
+		'items'    => $ints(
+			sm_all(
+				"SELECT $kind AS kind, ref AS href, MAX(btn) AS text, MAX(label) AS article, MAX(url) AS url, MAX(rdate) AS rdate, MAX(fname) AS file,
+					COUNT(*) AS n, COUNT(DISTINCT visitor || day) AS people, MAX(ts) AS last
+				FROM hits WHERE $wb GROUP BY event, ref ORDER BY n DESC, last DESC LIMIT 600"
+			),
+			array( 'n', 'people' )
+		),
+		// Par rando (article) et par nature : de quoi dresser le tableau « ce qui est cliqué pour chaque rando ».
+		'randos'   => array_map(
+			function ( $r ) {
+				return array( $r['article'], (string) $r['rdate'], (string) $r['url'], $r['k'], (int) $r['n'] );
+			},
+			sm_all(
+				"SELECT label AS article, MAX(rdate) AS rdate, MAX(url) AS url, $kind AS k, COUNT(*) AS n
+				FROM hits WHERE $wb AND label <> '' AND event NOT IN ('blog_article','blog_page','blog_label','blog_archive','blog_pager','blog_search','blog_lien')
+				GROUP BY label, event ORDER BY n DESC LIMIT 1500"
+			)
+		),
+		// Pages du blog les plus affichées (un article : sa rando et sa date).
+		'views'    => $ints(
+			sm_all(
+				"SELECT ref AS href, MAX(label) AS article, MAX(rdate) AS rdate, MAX(btn) AS title, MAX(landing) AS page,
+					COUNT(*) AS n, COUNT(DISTINCT visitor || day) AS people
+				FROM hits WHERE $wv GROUP BY ref ORDER BY n DESC LIMIT 40"
+			),
+			array( 'n', 'people' )
+		),
 		'pages'    => $top( 'landing', 5, "AND landing <> ''" ),
-		'devices'  => $top( 'device', 5 ),
-		'browsers' => $top( 'browser', 8 ),
+		'devices'  => $top( 'device', 5, '', "$w AND type = 4" ),
+		'browsers' => $top( 'browser', 8, '', "$w AND type = 4" ),
+		// Villes (d'après l'adresse IP) : clics et pages affichées.
 		'cities'   => array_map(
 			function ( $r ) {
-				return array( $r['city'], (int) $r['n'], $r['country'] );
+				return array( $r['city'], (int) $r['n'], $r['country'], (int) $r['views'] );
 			},
-			sm_all( "SELECT city, country, COUNT(*) AS n FROM hits WHERE $wb AND city <> '' GROUP BY city, country ORDER BY n DESC LIMIT 20" )
+			sm_all( "SELECT city, country, SUM(event <> 'blog_view') AS n, SUM(event = 'blog_view') AS views FROM hits WHERE $w AND type = 4 AND city <> '' GROUP BY city, country ORDER BY n DESC, views DESC LIMIT 30" )
 		),
 		'heatmap'  => $heat,
-		'log'      => sm_all( "SELECT ts, label AS article, url, ref AS href, btn AS text, rdate, fname AS file, landing AS page, city, country, device, browser FROM hits WHERE $wb ORDER BY id DESC LIMIT 60" ),
+		'log'      => sm_all( "SELECT ts, $kind AS kind, label AS article, url, ref AS href, btn AS text, rdate, fname AS file, landing AS page, city, country, device, browser FROM hits WHERE $wb ORDER BY id DESC LIMIT 300" ),
 	);
 }
 

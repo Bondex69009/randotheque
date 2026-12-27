@@ -37,7 +37,7 @@
   };
   const ACCENT = () => css('--c-accent') || '#87f700';
 
-  const state = { period: '30d', from: '', to: '', metric: 'visitors', rfEvent: '', rfRando: '', tab: 'site' };
+  const state = { period: '30d', from: '', to: '', metric: 'visitors', rfEvent: '', rfRando: '', tab: 'site', bKind: '', bMetric: 'bclicks' };
   try { Object.assign(state, JSON.parse(sessionStorage.getItem('rt-stats-view') || '{}')); } catch { /* rien */ }
   let data = null, liveTimer = null;
 
@@ -543,71 +543,130 @@
   // des articles, envoyés par assets/blog-suivi.js (amené sur le blog par le compteur intégré).
   const when = (ts) => new Date(ts.replace(' ', 'T')).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const DEV = { mobile: '📱', desktop: '💻', tablet: '📲' };
-  // « PRESENTATION - Audio 2'34" » -> « Présentation » ; sans mot avant « Audio » : « Audio ».
-  const audioKind = (text) => {
-    const k = String(text || '').replace(/[\s\-–—:·|]*\b(audio|mp3)\b.*$/i, '').trim();
-    return k ? k.charAt(0).toUpperCase() + k.slice(1).toLowerCase() : 'Audio';
-  };
   const randoDate = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d || '')
     ? new Date(`${d}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '<span class="sx-muted">–</span>');
   const extLink = (url, text) => (/^https?:\/\//i.test(url || '') ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${text}</a>` : text);
+  // Natures regroupées : ce qui touche à une rando (contenu d'un article) et le reste (navigation, colonnes).
+  const B_RANDO = ['mp3', 'gpx', 'photos', 'video', 'survol', 'carte', 'effort', 'earth', 'parking', 'depart', 'image', 'meteo', 'doc'];
+  const B_SHORT = { mp3: 'Audio', gpx: 'GPX', photos: 'Photos', video: 'Vidéo', survol: '3D', carte: 'Carte', effort: 'Effort', earth: 'Earth', parking: 'Parking', depart: 'Départ', image: 'Image', meteo: 'Météo', doc: 'Doc.', lien: 'Lien', article: 'Article', page: 'Menu', label: 'Dépt', archive: 'Archives', pager: 'Suite', search: 'Recherche' };
+  const B_METRICS = { bclicks: 'Tous les clics', mp3: 'Audios', bgpx: 'GPX', bphotos: 'Photos', bvideo: 'Vidéos et 3D', bviews: 'Pages affichées' };
   function drawBlog() {
     const b = data.blog;
     $('#sx-tabs').hidden = !b;
     if (!b) { state.tab = 'site'; return; }
     $('#sx-tab-blog').textContent = b.name;
-    const k = b.kpis, p = b.prev, pts = data.series.points, per = data.period;
+    const L = b.labels, k = b.kpis, p = b.prev, pts = data.series.points, per = data.period;
     const s = (n) => (n > 1 ? 's' : '');
-    const best = b.audios[0];
-    $('#sb-summary').innerHTML = k.clicks
-      ? `${per.label} : <strong>${nf0.format(k.clicks)}</strong> clic${s(k.clicks)} sur les audios du blog, par <strong>${nf0.format(k.people)}</strong> personne${s(k.people)}, pour <strong>${nf0.format(k.audios)}</strong> audio${s(k.audios)} différent${s(k.audios)}.${best ? ` Le plus écouté : <strong>${esc(best.article || best.text)}</strong>${best.file ? ` (${esc(best.file)})` : ''}.` : ''}`
-      : `${per.label} : aucun clic sur un audio du blog.`;
-    const rate = k.widget ? (100 * k.clicks) / k.widget : 0, prate = p.widget ? (100 * p.clicks) / p.widget : 0;
+    const kindCount = Object.fromEntries(b.kinds.map(([kd, n]) => [kd, n]));
+    $('#sb-summary').innerHTML = k.clicks || k.views
+      ? `${per.label} : <strong>${nf0.format(k.views)}</strong> page${s(k.views)} du blog affichée${s(k.views)} et <strong>${nf0.format(k.clicks)}</strong> clic${s(k.clicks)} par <strong>${nf0.format(k.people)}</strong> personne${s(k.people)}, dont <strong>${nf0.format(k.mp3)}</strong> audio${s(k.mp3)}, <strong>${nf0.format(k.gpx)}</strong> GPX, <strong>${nf0.format(k.photos)}</strong> album${s(k.photos)} photos et <strong>${nf0.format(k.video)}</strong> vidéo${s(k.video)} ou survol${s(k.video)} 3D.`
+      : `${per.label} : rien n'a encore été relevé sur le blog.`;
+    const pages = k.views || k.widget;
+    const rate = pages ? (100 * k.clicks) / pages : 0, ppages = p.views || p.widget, prate = ppages ? (100 * p.clicks) / ppages : 0;
     const tiles = [
-      ['Clics sur les audios', nf0.format(k.clicks), delta(k.clicks, p.clicks), spark(pts.map((x) => x.mp3)), 'Clics sur un lien audio d\'un article du blog (« PRESENTATION - Audio… », « RESUME - Audio… », fichier mp3) ou lectures d\'un lecteur audio.'],
-      ['Personnes', nf0.format(k.people), delta(k.people, p.people), '', 'Personnes différentes, comptées jour par jour : aucun cookie n\'est posé sur le blog.'],
-      ['Audios différents', nf0.format(k.audios), delta(k.audios, p.audios), '', 'Nombre d\'audios différents cliqués au moins une fois.'],
-      ['Randos concernées', nf0.format(k.articles), delta(k.articles, p.articles), '', 'Nombre de randos (articles du blog) dont un audio a été cliqué.'],
-      ['Pages du blog vues', nf0.format(k.widget), delta(k.widget, p.widget), spark(pts.map((x) => x.widget)), 'Affichages du compteur de km sur le blog : chaque page du blog ouverte avec le compteur.'],
-      ['Clics pour 100 pages vues', nf1.format(rate), delta(rate, prate), '', 'Clics sur un audio rapportés aux pages du blog affichées avec le compteur.'],
+      ['Clics sur le blog', nf0.format(k.clicks), delta(k.clicks, p.clicks), spark(pts.map((x) => x.bclicks)), 'Tous les clics relevés sur le blog : audios, GPX, photos, vidéos, survols 3D, cartes, menu, liens des colonnes, recherches…'],
+      ['Personnes', nf0.format(k.people), delta(k.people, p.people), '', 'Personnes différentes ayant cliqué, comptées jour par jour : aucun cookie n\'est posé sur le blog.'],
+      ['Audios écoutés', nf0.format(k.mp3), delta(k.mp3, p.mp3), spark(pts.map((x) => x.mp3)), 'Clics sur un lien audio d\'un article (« PRESENTATION - Audio… », « RESUME - Audio… », fichier mp3) ou lectures d\'un lecteur audio.'],
+      ['GPX ouverts', nf0.format(k.gpx), delta(k.gpx, p.gpx), spark(pts.map((x) => x.bgpx)), 'Clics sur le lien « GPX » d\'un article (ou sur un fichier gpx, kmz, kml).'],
+      ['Albums photos', nf0.format(k.photos), delta(k.photos, p.photos), spark(pts.map((x) => x.bphotos)), 'Clics vers un album Google Photos d\'un article.'],
+      ['Vidéos et survols 3D', nf0.format(k.video), delta(k.video, p.video), spark(pts.map((x) => x.bvideo)), 'Premier clic dans une vidéo (Blogger, YouTube…) ou dans un survol 3D intégré à un article, et liens vers une vidéo.'],
+      ['Pages du blog affichées', nf0.format(k.views), delta(k.views, p.views), spark(pts.map((x) => x.bviews)), `Pages du blog ouvertes, par ${nf0.format(k.readers)} lecteur${s(k.readers)} (comptés jour par jour).`],
+      ['Clics pour 100 pages', nf1.format(rate), delta(rate, prate), '', 'Clics rapportés aux pages du blog affichées.'],
     ];
     $('#sb-kpis').innerHTML = tiles.map(([t, v, d, sp, help]) => `<div class="sx-kpi" data-tip="${esc(esc(help))}">
       <span class="sx-kpi__t">${t}</span><span class="sx-kpi__v">${v}</span>${d}${sp}</div>`).join('');
+    if (!B_METRICS[state.bMetric]) state.bMetric = 'bclicks';
+    $('#sb-metric').innerHTML = Object.entries(B_METRICS).map(([m, v]) => `<button type="button" role="radio" data-bm="${m}" aria-checked="${state.bMetric === m}">${v}</button>`).join('');
 
-    // Audios, du plus cliqué au moins cliqué
-    const top = Math.max(1, ...b.audios.map((a) => a.n));
-    $('#cb-audios').innerHTML = b.audios.length ? `<table class="sx-table">
-      <thead><tr><th scope="col">#</th><th scope="col">Date de la rando</th><th scope="col">Rando</th><th scope="col">Audio</th><th scope="col">Fichier</th><th scope="col" class="num">Clics</th><th scope="col" class="num">Personnes</th><th scope="col">Dernier clic</th></tr></thead>
-      <tbody>${b.audios.map((a, i) => `<tr><td class="rank">${i + 1}</td>
-        <td class="nowrap">${randoDate(a.rdate)}</td>
-        <td class="sx-wrap">${extLink(a.url, esc(a.article || 'Article inconnu'))}<span class="sx-inline-bar" style="width:${(100 * a.n) / top}%"></span></td>
-        <td>${esc(a.text || 'Audio')}</td><td>${extLink(a.href, esc(a.file || 'Ouvrir l\'audio'))}</td>
-        <td class="num">${nf0.format(a.n)}</td><td class="num">${nf0.format(a.people)}</td><td class="nowrap">${when(a.last)}</td></tr>`).join('')}</tbody></table>`
-      : empty('Aucun clic sur un audio du blog pendant cette période.');
+    // Ce qui est cliqué, par nature
+    $('#cb-kinds').innerHTML = b.kinds.length
+      ? bars(b.kinds.map(([kd, n, pe]) => [L[kd] || kd, n, `par ${nf0.format(pe)} personne${s(pe)}`]), { max: 25 })
+      : empty('Aucun clic relevé sur le blog pendant cette période.');
 
-    $('#cb-articles').innerHTML = bars(b.articles.map(([t, n]) => [t, n]), { max: 15, color: CAT[0] });
-    const kinds = new Map();
-    for (const [text, n] of b.kinds) kinds.set(audioKind(text), (kinds.get(audioKind(text)) || 0) + n);
-    const PAGES = { accueil: 'Page d\'accueil du blog', article: 'Page d\'un article', page: 'Page fixe du blog', liste: 'Recherche, libellé ou archives' };
-    $('#cb-kinds').innerHTML = k.clicks
-      ? `${bars([...kinds].sort((x, y) => y[1] - x[1]), { max: 8, color: CAT[2] })}<h3 class="sx-sub">Où le clic a eu lieu</h3>${bars(b.pages.map(([pg, n]) => [PAGES[pg] || pg, n]), { color: CAT[3] })}`
-      : empty();
-    $('#cb-devices').innerHTML = k.clicks
-      ? `${donut(b.devices, { labels: { mobile: 'Téléphone', desktop: 'Ordinateur', tablet: 'Tablette' }, center: 'clics' })}<h3 class="sx-sub">Navigateurs</h3>${bars(b.browsers, { max: 6, color: CAT[1] })}`
+    // Pages les plus affichées
+    const PG = { accueil: 'Page d\'accueil', article: 'Article', page: 'Page du menu', liste: 'Liste' };
+    const viewName = (v) => (v.page === 'accueil' ? 'Page d\'accueil du blog' : v.article ? `${v.article}${v.rdate ? ` · ${randoDate(v.rdate)}` : ''}` : esc(v.title || v.href.replace(/^https?:\/\/[^/]+/, '')));
+    const vtop = Math.max(1, ...b.views.map((v) => v.n));
+    $('#cb-views').innerHTML = b.views.length ? `<div class="sx-table-wrap"><table class="sx-table">
+      <thead><tr><th scope="col">Page</th><th scope="col" class="num">Vues</th><th scope="col" class="num">Lecteurs</th></tr></thead>
+      <tbody>${b.views.slice(0, 15).map((v) => `<tr><td class="sx-wrap">${extLink(v.href, v.page === 'article' && v.article ? `${esc(v.article)}${v.rdate ? ` <small class="sx-muted">${randoDate(v.rdate)}</small>` : ''}` : viewName(v))}
+        ${v.page && v.page !== 'article' && v.page !== 'accueil' ? `<small class="sx-muted">${PG[v.page] || ''}</small>` : ''}<span class="sx-inline-bar" style="width:${(100 * v.n) / vtop}%"></span></td>
+        <td class="num">${nf0.format(v.n)}</td><td class="num">${nf0.format(v.people)}</td></tr>`).join('')}</tbody></table></div>`
+      : empty('Aucune page affichée relevée pendant cette période.');
+
+    // Clics par rando : une ligne par article, une colonne par nature
+    const per2 = new Map();
+    for (const [art, rdate, url, kd, n] of b.randos) {
+      if (!per2.has(art)) per2.set(art, { art, rdate, url, total: 0, k: {} });
+      const r = per2.get(art);
+      r.total += n; r.k[kd] = (r.k[kd] || 0) + n; r.rdate = r.rdate || rdate; r.url = r.url || url;
+    }
+    const cols = B_RANDO.filter((kd) => kindCount[kd]);
+    const rrows = [...per2.values()].sort((x, y) => y.total - x.total).slice(0, 40);
+    const rtop = Math.max(1, ...rrows.map((r) => r.total));
+    $('#cb-randos').innerHTML = rrows.length ? `<table class="sx-table">
+      <thead><tr><th scope="col">#</th><th scope="col">Date</th><th scope="col">Rando</th><th scope="col" class="num">Clics</th>${cols.map((kd) => `<th scope="col" class="num" title="${esc(L[kd] || kd)}">${B_SHORT[kd] || kd}</th>`).join('')}</tr></thead>
+      <tbody>${rrows.map((r, i) => `<tr><td class="rank">${i + 1}</td><td class="nowrap">${randoDate(r.rdate)}</td>
+        <td class="sx-wrap">${extLink(r.url, esc(r.art))}<span class="sx-inline-bar" style="width:${(100 * r.total) / rtop}%"></span></td>
+        <td class="num">${nf0.format(r.total)}</td>${cols.map((kd) => `<td class="num">${r.k[kd] ? nf0.format(r.k[kd]) : '<span class="sx-muted">–</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table>`
+      : empty('Aucun clic dans un article pendant cette période.');
+
+    // Filtre par nature (liens les plus cliqués et journal)
+    if (state.bKind && !kindCount[state.bKind]) kindCount[state.bKind] = 0;
+    $('#sb-kind').innerHTML = `<option value="">Toutes les natures</option>${Object.entries(kindCount).sort((x, y) => y[1] - x[1])
+      .map(([kd, n]) => `<option value="${esc(kd)}"${kd === state.bKind ? ' selected' : ''}>${esc(L[kd] || kd)} (${nf0.format(n)})</option>`).join('')}`;
+    drawBlogItems();
+
+    // Recherches, menu, départements, liens des colonnes
+    const byKind = (kd, max) => b.items.filter((it) => it.kind === kd).slice(0, max).map((it) => [it.text || it.href, it.n]);
+    const nav = [['search', 'Recherches tapées', CAT[0], (t) => `« ${esc(t)} »`], ['page', 'Pages du menu', CAT[2]], ['label', 'Départements (libellés)', CAT[3]], ['lien', 'Liens externes des colonnes et des articles', CAT[1]], ['meteo', 'Météo', CAT[5]]]
+      .filter(([kd]) => kindCount[kd]).map(([kd, title, color, labelFmt]) => `<h3 class="sx-sub">${title}</h3>${bars(byKind(kd, 10), { max: 10, color, ...(labelFmt ? { labelFmt } : {}) })}`).join('');
+    $('#cb-nav').innerHTML = nav || empty();
+    const PAGES = { accueil: 'Page d\'accueil du blog', article: 'Page d\'un article', page: 'Page du menu', liste: 'Recherche, libellé ou archives' };
+    $('#cb-devices').innerHTML = b.devices.length
+      ? `${donut(b.devices, { labels: { mobile: 'Téléphone', desktop: 'Ordinateur', tablet: 'Tablette' }, center: 'relevés' })}<h3 class="sx-sub">Navigateurs</h3>${bars(b.browsers, { max: 6, color: CAT[1] })}
+        ${b.pages.length ? `<h3 class="sx-sub">Où les clics ont lieu</h3>${bars(b.pages.map(([pg, n]) => [PAGES[pg] || pg, n]), { color: CAT[3] })}` : ''}`
       : empty();
     $('#cb-cities').innerHTML = b.cities.length
-      ? bars(b.cities.map(([city, n, cc]) => [`${flag(cc)} ${city}`, n]), { max: 15 })
-      : empty(k.clicks && !data.geo_ready ? 'Base des villes pas encore installée sur le serveur (bouton en bas de page).' : undefined);
-    $('#cb-heat').innerHTML = heatHtml(b.heatmap, 'clic', 'Clics sur les audios par jour et heure');
-    $('#cb-log').innerHTML = b.log.length ? `<table class="sx-table sx-table--log">
-      <thead><tr><th scope="col">Quand</th><th scope="col">Date de la rando</th><th scope="col">Rando</th><th scope="col">Audio</th><th scope="col">Fichier</th><th scope="col">Page</th><th scope="col">Où</th></tr></thead>
-      <tbody>${b.log.map((r) => `<tr><td class="nowrap">${when(r.ts)}</td><td class="nowrap">${randoDate(r.rdate)}</td><td class="sx-wrap">${extLink(r.url, esc(r.article || 'Article inconnu'))}</td>
-        <td>${esc(r.text || 'Audio')}</td><td>${extLink(r.href, esc(r.file || 'Ouvrir l\'audio'))}</td><td>${esc({ accueil: 'Accueil', article: 'Article', page: 'Page', liste: 'Liste' }[r.page] || '–')}</td>
-        <td><span aria-hidden="true">${DEV[r.device] || ''}</span> ${flag(r.country)} ${esc(r.city || 'Ville inconnue')} <small class="sx-muted">${esc(r.browser)}</small></td></tr>`).join('')}</tbody></table>`
-      : empty('Aucun clic sur un audio du blog pendant cette période.');
-    $('#sb-note').innerHTML = `Les clics sont relevés sur ${extLink(b.url, esc(b.url.replace(/^https?:\/\//, '')))} par le compteur de km intégré au blog : ils ne sont comptés que sur les pages où le compteur s'affiche. Un clic ouvre l'audio ; il ne dit pas s'il a été écouté jusqu'au bout.`;
+      ? `${bars(b.cities.map(([city, n, cc, views]) => [`${flag(cc)} ${city}`, n + views, `${nf0.format(n)} clic${s(n)} · ${nf0.format(views)} page${s(views)} affichée${s(views)}`]), { max: 25 })}
+        <p class="sx-note">Villes trouvées d'après l'adresse IP (qui n'est pas enregistrée) : clics et pages affichées réunis.</p>`
+      : empty(!data.geo_ready ? 'Base des villes pas encore installée sur le serveur (bouton en bas de page).' : undefined);
+    $('#cb-heat').innerHTML = heatHtml(b.heatmap, 'clic', 'Clics sur le blog par jour et heure');
+    $('#sb-note').innerHTML = `Relevé sur ${extLink(b.url, esc(b.url.replace(/^https?:\/\//, '')))} par le compteur de km intégré au blog : rien n'est compté sur une page où le compteur ne s'affiche pas. Les robots, faux navigateurs, pays inhabituels et centres de données sont écartés, comme pour le site. Un clic ouvre le lien ; il ne dit pas si l'audio a été écouté ou le fichier enregistré. Pour une vidéo ou un survol 3D, c'est le premier clic dans son cadre qui est compté.`;
     drawBlogEvo();
   }
+  function drawBlogItems() {
+    const b = data.blog, L = b.labels, kd = state.bKind;
+    const chip = (x) => `<span class="sx-chip">${esc(B_SHORT[x] || L[x] || x)}</span>`;
+    const items = b.items.filter((it) => !kd || it.kind === kd).slice(0, 60);
+    const top = Math.max(1, ...items.map((a) => a.n));
+    const what = (a) => (a.kind === 'search' ? `« ${esc(a.text)} »` : extLink(a.href, esc(a.file || a.text || 'Ouvrir')));
+    $('#cb-items').innerHTML = items.length ? `<table class="sx-table">
+      <thead><tr><th scope="col">#</th>${kd ? '' : '<th scope="col">Nature</th>'}<th scope="col">Date</th><th scope="col">Rando</th><th scope="col">Lien</th><th scope="col">Fichier</th><th scope="col" class="num">Clics</th><th scope="col" class="num">Personnes</th><th scope="col">Dernier clic</th></tr></thead>
+      <tbody>${items.map((a, i) => `<tr><td class="rank">${i + 1}</td>${kd ? '' : `<td>${chip(a.kind)}</td>`}
+        <td class="nowrap">${randoDate(a.rdate)}</td>
+        <td class="sx-wrap">${a.article ? extLink(a.url, esc(a.article)) : '<span class="sx-muted">hors article</span>'}<span class="sx-inline-bar" style="width:${(100 * a.n) / top}%"></span></td>
+        <td>${a.file ? esc(a.text || '') : what(a)}</td><td>${a.file ? extLink(a.href, esc(a.file)) : '<span class="sx-muted">–</span>'}</td>
+        <td class="num">${nf0.format(a.n)}</td><td class="num">${nf0.format(a.people)}</td><td class="nowrap">${when(a.last)}</td></tr>`).join('')}</tbody></table>`
+      : empty('Aucun clic de cette nature pendant cette période.');
+    const log = b.log.filter((r) => !kd || r.kind === kd).slice(0, 60);
+    $('#cb-log').innerHTML = log.length ? `<table class="sx-table sx-table--log">
+      <thead><tr><th scope="col">Quand</th><th scope="col">Nature</th><th scope="col">Date</th><th scope="col">Rando</th><th scope="col">Lien</th><th scope="col">Ville</th><th scope="col">Appareil</th></tr></thead>
+      <tbody>${log.map((r) => `<tr><td class="nowrap">${when(r.ts)}</td><td>${chip(r.kind)}</td><td class="nowrap">${randoDate(r.rdate)}</td>
+        <td class="sx-wrap">${r.article ? extLink(r.url, esc(r.article)) : '<span class="sx-muted">hors article</span>'}</td>
+        <td>${what(r)}</td><td>${flag(r.country)} ${esc(r.city || 'Ville inconnue')}</td>
+        <td><span aria-hidden="true">${DEV[r.device] || ''}</span> <small class="sx-muted">${esc(r.browser)}</small></td></tr>`).join('')}</tbody></table>`
+      : empty('Aucun clic de cette nature pendant cette période.');
+  }
+  $('#sb-kind').addEventListener('change', (e) => { state.bKind = e.target.value; save(); if (data && data.blog) drawBlogItems(); });
+  $('#sb-metric').addEventListener('click', (e) => {
+    const m = e.target.closest('[data-bm]');
+    if (!m || !data) return;
+    state.bMetric = m.dataset.bm; save();
+    for (const x of $$('#sb-metric [data-bm]')) x.setAttribute('aria-checked', String(x.dataset.bm === state.bMetric));
+    drawBlogEvo();
+  });
+
   // Mes propres clics : la connexion d'où l'on consulte les stats peut être écartée des clics sur les audios.
   // Le choix est retenu dans ce navigateur : si l'adresse de la connexion change (box redémarrée), elle est
   // de nouveau écartée au passage suivant dans l'espace stats.
@@ -615,8 +674,8 @@
   const meWanted = () => { try { return localStorage.getItem(ME_KEY) === '1'; } catch { return false; } };
   function paintMe(r, msg = '') {
     $('#sb-me').innerHTML = `${r.excluded
-      ? 'Vos clics sur les audios du blog, faits depuis cette connexion, <strong>ne sont pas comptés</strong>.'
-      : 'Vos clics sur les audios du blog, faits depuis cette connexion, sont comptés comme ceux de tout le monde.'}
+      ? 'Vos clics et pages affichées sur le blog, depuis cette connexion, <strong>ne sont pas comptés</strong>.'
+      : 'Vos clics et pages affichées sur le blog, depuis cette connexion, sont comptés comme ceux de tout le monde.'}
       <button type="button" class="btn btn--ghost btn--sm" id="sb-me-btn" data-on="${r.excluded ? '0' : '1'}">${r.excluded ? 'Les compter à nouveau' : 'Ne pas compter mes clics'}</button>${msg ? ` ${msg}` : ''}`;
   }
   async function drawMe() {
@@ -643,8 +702,9 @@
 
   function drawBlogEvo() {
     if (!data || !data.blog || state.tab !== 'blog') return; // dessinée quand l'onglet est visible (largeur connue)
-    lineChart($('#cb-evo'), data.series.points, 'mp3', 'Évolution des clics sur les audios du blog',
-      (pt) => `${nf0.format(pt.mp3)} clic${pt.mp3 > 1 ? 's' : ''} sur un audio<br>${nf0.format(pt.widget)} page${pt.widget > 1 ? 's' : ''} du blog vue${pt.widget > 1 ? 's' : ''}`);
+    const key = B_METRICS[state.bMetric] ? state.bMetric : 'bclicks';
+    lineChart($('#cb-evo'), data.series.points, key, `Évolution sur le blog : ${B_METRICS[key]}`,
+      (pt) => `${nf0.format(pt.bviews)} page${pt.bviews > 1 ? 's' : ''} affichée${pt.bviews > 1 ? 's' : ''} · ${nf0.format(pt.bclicks)} clic${pt.bclicks > 1 ? 's' : ''}<br>${nf0.format(pt.mp3)} audio · ${nf0.format(pt.bgpx)} GPX · ${nf0.format(pt.bphotos)} photos · ${nf0.format(pt.bvideo)} vidéo / 3D`);
   }
   function paintTabs() {
     const tab = data && data.blog && state.tab === 'blog' ? 'blog' : 'site';

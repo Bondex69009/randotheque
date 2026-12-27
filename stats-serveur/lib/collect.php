@@ -57,6 +57,36 @@ function sm_events() {
 	);
 }
 
+/**
+ * Ce qui est relevé sur le blog d'un site (assets/blog-suivi.js) : clé envoyée => libellé.
+ * Enregistré dans hits avec type = 4 et event = 'blog_' . clé.
+ */
+function sm_blog_kinds() {
+	return array(
+		'mp3'     => 'Audios',
+		'gpx'     => 'Traces GPX',
+		'photos'  => 'Albums photos',
+		'video'   => 'Vidéos',
+		'survol'  => 'Survols 3D',
+		'carte'   => 'Cartes et profils',
+		'effort'  => 'Fiches d\'effort (HKG)',
+		'earth'   => 'Traces Google Earth',
+		'parking' => 'Vues du parking',
+		'depart'  => 'Points de départ (Google Maps)',
+		'image'   => 'Photos agrandies',
+		'meteo'   => 'Météo',
+		'doc'     => 'Documents',
+		'lien'    => 'Liens externes',
+		'article' => 'Articles ouverts',
+		'page'    => 'Pages du menu',
+		'label'   => 'Départements (libellés)',
+		'archive' => 'Archives',
+		'pager'   => 'Pages suivantes',
+		'search'  => 'Recherches',
+		'view'    => 'Pages du blog affichées',
+	);
+}
+
 function sm_sign( $id ) {
 	return substr( hash_hmac( 'sha256', 'hit' . $id, sm_secret() ), 0, 16 );
 }
@@ -72,9 +102,10 @@ function sm_collect() {
 	}
 
 	// Les rejets ne sont comptés qu'une fois par page vue (pas pour chaque action ou mesure de durée).
-	$GLOBALS['sm_count_rejects'] = in_array( $data['t'] ?? '', array( 'pv', 'wd' ), true );
+	$GLOBALS['sm_count_rejects'] = in_array( $data['t'] ?? '', array( 'pv', 'wd' ), true )
+		|| ( 'bl' === ( $data['t'] ?? '' ) && 'view' === ( $data['k'] ?? '' ) ); // une page du blog affichée
 
-	// Depuis un blog, seuls les clics sur ses audios sont acceptés ; et eux ne viennent que du blog du site.
+	// Depuis un blog, seuls ses clics et pages affichées (« bl ») sont acceptés ; et eux ne viennent que du blog du site.
 	$origin  = rtrim( (string) ( $_SERVER['HTTP_ORIGIN'] ?? '' ), '/' );
 	$is_blog = in_array( $origin, sm_blog_origins( $site ), true );
 	if ( $is_blog !== ( 'bl' === ( $data['t'] ?? '' ) ) ) {
@@ -181,13 +212,21 @@ function sm_collect() {
 		sm_done();
 	}
 
-	// Clic sur un audio du blog : compté à part, sans visite ni cookie (visiteur = empreinte du jour).
+	// Clic ou page affichée sur le blog : compté à part, sans visite ni cookie (visiteur = empreinte du jour).
+	// Comme pour les visites du site : robots, faux navigateurs, pays inhabituels et centres de données sont
+	// déjà écartés plus haut, et la ville vient de l'adresse IP (qui n'est pas enregistrée).
 	if ( 'bl' === $kind ) {
 		// Connexion d'un gestionnaire qui a demandé à ne pas être comptée (onglet du blog de l'espace stats).
 		if ( sm_blog_excluded( $ip ) ) {
 			sm_done();
 		}
-		$href = sm_clean_text( $data['h'] ?? '', 300 );
+		// Sans clé (ancienne version du script encore en cache) : c'est un clic sur un audio.
+		$bkind = (string) ( $data['k'] ?? 'mp3' );
+		if ( ! array_key_exists( $bkind, sm_blog_kinds() ) ) {
+			sm_done();
+		}
+		$event = 'blog_' . $bkind;
+		$href  = sm_clean_text( $data['h'] ?? '', 300 );
 		if ( ! preg_match( '~^https?://[^\s]+$~i', $href ) ) {
 			sm_done();
 		}
@@ -196,8 +235,8 @@ function sm_collect() {
 		if ( '' !== $page && 0 !== strpos( $page, $origin . '/' ) ) {
 			$page = '';
 		}
-		// Le même audio recliqué aussitôt par la même personne n'est compté qu'une fois.
-		$again = sm_q( 'SELECT ts FROM hits WHERE visitor = ? AND type = 4 AND ref = ? ORDER BY id DESC LIMIT 1', array( $visitor, $href ) )->fetchColumn();
+		// Le même lien recliqué aussitôt par la même personne n'est compté qu'une fois.
+		$again = sm_q( 'SELECT ts FROM hits WHERE visitor = ? AND type = 4 AND event = ? AND ref = ? ORDER BY id DESC LIMIT 1', array( $visitor, $event, $href ) )->fetchColumn();
 		if ( $again && time() - strtotime( $again ) < 5 ) {
 			sm_done();
 		}
@@ -205,13 +244,14 @@ function sm_collect() {
 		$rdate = (string) ( $data['d'] ?? '' );
 		$row += array(
 			'type'    => 4,
-			'event'   => 'blog_mp3',
+			'event'   => $event,
 			'label'   => '' !== $name ? $name : sm_clean_text( $data['a'] ?? '', 200 ), // nom de la rando, sinon titre de l'article
 			'rdate'   => preg_match( '/^(19|20)\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/', $rdate ) ? $rdate : '',
-			'fname'   => sm_blog_file_name( $href ),
+			// Nom du fichier : pour ce qui se télécharge (audio, trace, carte, fiche d'effort, document).
+			'fname'   => in_array( $bkind, array( 'mp3', 'gpx', 'carte', 'effort', 'doc' ), true ) ? sm_blog_file_name( $href ) : '',
 			'url'     => $page,
 			'ref'     => $href,
-			'btn'     => sm_clean_text( $data['l'] ?? '', 80 ),  // texte du lien audio
+			'btn'     => sm_clean_text( $data['l'] ?? '', 80 ),  // texte du lien (ou recherche tapée, titre de la page)
 			'landing' => in_array( $data['w'] ?? '', array( 'accueil', 'article', 'page', 'liste' ), true ) ? $data['w'] : '',
 			'device'  => sm_device( $ua, $touch ),
 			'browser' => sm_browser( $ua ),
@@ -331,7 +371,7 @@ function sm_collect() {
  */
 function sm_blog_file_name( $href ) {
 	$path = (string) parse_url( $href, PHP_URL_PATH );
-	if ( preg_match( '~([^/]+\.(?:mp3|m4a|aac|ogg|oga|opus|wav|wma|flac))$~i', $path, $m ) ) {
+	if ( preg_match( '~([^/]+\.(?:mp3|m4a|aac|ogg|oga|opus|wav|wma|flac|gpx|kmz|kml|pdf|docx?|xlsx?|pptx?|zip|jpe?g|png))$~i', $path, $m ) ) {
 		return sm_clean_text( rawurldecode( $m[1] ), 150 );
 	}
 	$host = strtolower( (string) parse_url( $href, PHP_URL_HOST ) );

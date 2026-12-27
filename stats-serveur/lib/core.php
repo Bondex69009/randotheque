@@ -67,8 +67,9 @@ function sm_db() {
 	$db->exec( 'PRAGMA synchronous = NORMAL' );
 
 	// Une ligne = une page vue (type 1), une action (type 2), un affichage du compteur sur le blog (type 3)
-	// ou un clic sur un audio du blog (type 4 : label = rando ou titre de l'article, url = adresse de l'article,
-	// ref = lien audio, btn = son texte, rdate = date de la rando, fname = nom du fichier audio).
+	// ou un clic / une page affichée sur le blog (type 4 : event = 'blog_' + nature, voir sm_blog_kinds() ;
+	// label = rando ou titre de l'article, url = adresse de l'article, ref = lien cliqué, btn = son texte,
+	// rdate = date de la rando, fname = nom du fichier).
 	// visitor : empreinte du cookie rt_vid (durable), ou empreinte du jour si le navigateur refuse les cookies.
 	$db->exec(
 		"CREATE TABLE IF NOT EXISTS hits (
@@ -268,7 +269,7 @@ function sm_admin_key( $ip ) {
 
 /** Empreinte anonyme du jour d'une IP (le sel change chaque jour). */
 /**
- * Connexions (réseau d'un gestionnaire) dont les clics sur les audios du blog ne sont pas comptés.
+ * Connexions (réseau d'un gestionnaire) dont les clics et pages affichées sur le blog ne sont pas comptés.
  * Seule une empreinte de l'adresse est gardée (table admin_ips), jamais l'adresse elle-même ;
  * elle est oubliée après 6 mois sans passage dans l'espace stats.
  */

@@ -21,11 +21,11 @@
     s.dataset.chute = '14';
     document.head.appendChild(s);
   }
-  // Sur le blog des Godillots, il amène aussi le suivi des clics sur les audios (mp3) des articles
+  // Sur le blog des Godillots, il amène aussi le suivi de ce qui est cliqué sur le blog (audios, GPX, photos, vidéos…)
   // (assets/blog-suivi.js, onglet « Blog Godillots » de l'espace stats), là encore sans toucher au code collé.
   if (BLOG && script.src && /\/godillots-ailes\//.test(script.src) && !window.rtBlogSuivi) {
     const s = document.createElement('script');
-    s.src = new URL('blog-suivi.js?v=1', script.src).href;
+    s.src = new URL('blog-suivi.js?v=2', script.src).href;
     s.dataset.site = 'ga';
     document.head.appendChild(s);
   }
