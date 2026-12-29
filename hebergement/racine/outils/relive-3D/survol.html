@@ -201,7 +201,7 @@
           getItem(),
           load(`https://unpkg.com/maplibre-gl@${ML_VER}/dist/maplibre-gl.css`, true),
           load(`${LIB}flyover.css?v=18`, true),
-          load(`https://unpkg.com/maplibre-gl@${ML_VER}/dist/maplibre-gl.js`).then(() => load(`${LIB}flyover.js?v=18`)),
+          load(`https://unpkg.com/maplibre-gl@${ML_VER}/dist/maplibre-gl.js`).then(() => load(`${LIB}flyover.js?v=19`)),
           window.RTMeteo ? null : load(`${LIB}meteo.js?v=3`).catch(() => null),
         ]);
         $('#poster').hidden = true;
@@ -223,7 +223,7 @@
     $('#poster-play').addEventListener('click', start);
   })();
   </script>
-  <!-- Habillage des saisons : Noël, hiver, printemps (voir assets/saisons.js) -->
-  <script src="../../godillots-ailes/assets/saisons.js?v=2" data-chute="12" data-chute-dans="#poster" data-deco=".poster__disc"></script>
+  <!-- Habillage des saisons : hiver, printemps (voir assets/saisons.js) -->
+  <script src="../../godillots-ailes/assets/saisons.js?v=4" data-chute="12" data-chute-dans="#poster" data-deco=".poster__disc"></script>
 </body>
 </html>

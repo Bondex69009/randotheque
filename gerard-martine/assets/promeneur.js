@@ -17,7 +17,7 @@
   // le code déjà collé dans Blogger n'a pas à changer.
   if (BLOG && script.src && !document.querySelector('script[src*="saisons.js"]')) {
     const s = document.createElement('script');
-    s.src = new URL('saisons.js?v=2', script.src).href;
+    s.src = new URL('saisons.js?v=4', script.src).href;
     s.dataset.chute = '14';
     document.head.appendChild(s);
   }
@@ -32,18 +32,9 @@
   const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
   if (reduce && reduce.matches) return;
 
-  // Couvre-chef : casquette de rando, ou bonnet de Père Noël du 25 novembre au 5 janvier (comme assets/saisons.js ;
-  // ?saison=noel pour le voir, ?saison=aucune pour la casquette). (cx, cy) : centre de la tête, a : inclinaison.
-  const NOEL = (() => {
-    const q = new URLSearchParams(location.search).get('saison');
-    if (q) return q === 'noel';
-    const d = new Date(), md = (d.getMonth() + 1) * 100 + d.getDate();
-    return md >= 1125 || md <= 105;
-  })();
-  const CHAPEAU = (cx, cy, a) => `<g transform="translate(${cx} ${cy}) rotate(${a})">` + (NOEL
-    ? '<path fill="#d42b2b" d="M-2.2-1.9H2.2C1.9-3.9 1-5.4-.5-5.7-1.8-5.8-2.7-5.1-3.2-4.2-2.4-4.3-1.7-4.1-1.5-3.6-2-3.1-2.2-2.5-2.2-1.9Z"/>'
-      + '<rect fill="#fbfbf7" x="-2.6" y="-2.6" width="5.2" height="1.4" rx=".7"/><circle fill="#fbfbf7" cx="-3.3" cy="-4.1" r=".9"/>'
-    : '<path d="M-3-1C-1.5-1.5 1.6-1.6 3.2-1.1 3.5-.9 3.3-.6 3-.6 1.3-.7-1.3-.6-2.9-.3-3.3-.3-3.4-.8-3-1ZM-1.7-1.3C-1.7-2.9 1.7-3 1.8-1.4Z"/>')
+  // Casquette de rando. (cx, cy) : centre de la tête, a : inclinaison.
+  const CHAPEAU = (cx, cy, a) => `<g transform="translate(${cx} ${cy}) rotate(${a})">`
+    + '<path d="M-3-1C-1.5-1.5 1.6-1.6 3.2-1.1 3.5-.9 3.3-.6 3-.6 1.3-.7-1.3-.6-2.9-.3-3.3-.3-3.4-.8-3-1ZM-1.7-1.3C-1.7-2.9 1.7-3 1.8-1.4Z"/>'
     + '</g>';
 
   const SIZE = 46;            // taille du randonneur (px)
@@ -128,7 +119,7 @@
     lacets: '<path class="limb" d="M14.2 20.6L15 29.4L10.6 29.6"/><path d="M8.6 29.1H11.2V30.3H8.6C8.2 30.3 8.2 29.4 8.6 29.1Z"/>'
       + '<path class="limb" d="M14.2 20.6L20 21.8L20.4 28.8"/><path d="M19.2 28.6H21.6C22.6 28.9 23.6 29.2 23.8 29.8 23.8 30.2 23.5 30.3 23 30.3H19.3C19 30.3 18.9 29.4 19.2 28.6Z"/>'
       + '<path class="torso" d="M14.2 20.6L19.6 15"/><path class="pack" d="M12.4 16.2C12.6 13.6 15.6 12.2 17.2 13.4L17 14.6 13.8 19.4C12.8 19.6 12.3 18 12.4 16.2Z"/>'
-      + '<circle cx="21.4" cy="12.6" r="2"/>' + (NOEL ? CHAPEAU(21.4, 12.6, -12) : '<path d="M18.6 11.4C20 10.2 23 9.6 24.4 9.8 24.8 10 24.6 10.3 24.3 10.4 22.6 10.7 20.2 11.4 19 12 18.6 12.1 18.3 11.7 18.6 11.4ZM19.6 10.9C19.3 9.4 22.4 8.4 22.9 9.9Z"/>')
+      + '<circle cx="21.4" cy="12.6" r="2"/>' + '<path d="M18.6 11.4C20 10.2 23 9.6 24.4 9.8 24.8 10 24.6 10.3 24.3 10.4 22.6 10.7 20.2 11.4 19 12 18.6 12.1 18.3 11.7 18.6 11.4ZM19.6 10.9C19.3 9.4 22.4 8.4 22.9 9.9Z"/>'
       + '<g class="lace"><path class="arm" d="M19.4 15.4L20.8 22.2L21.4 28.2"/><path class="arm" d="M19.6 15.2L22.4 21.6L22.2 28.1"/></g>',
   };
   const POSE_NAMES = Object.keys(POSES);

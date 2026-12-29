@@ -1,22 +1,21 @@
 /* Habillage des saisons, choisi d'après la date :
-     Noël       25 novembre au 5 janvier : flocons + bonnet de Père Noël
-     hiver      6 janvier au 19 mars     : flocons seuls
-     printemps  20 mars au 20 juin       : pétales, soleil, oiseaux de passage + petite fleur
+     hiver      25 novembre au 19 mars : flocons
+     printemps  20 mars au 20 juin     : pétales, soleil, oiseaux de passage + petite fleur
      le reste de l'année : rien.
-   ?saison=noel|hiver|printemps pour voir une saison, ?saison=aucune pour tout couper. Réglages sur la balise :
+   ?saison=hiver|printemps pour voir une saison, ?saison=aucune pour tout couper. Réglages sur la balise :
      data-chute="14"                nombre de flocons ou de pétales (0 = aucun)
      data-chute-dans="#poster"      limités à ce bloc (sinon toute la fenêtre)
      data-chute-dialogues="#detail" fenêtres modales au-dessus desquelles l'habillage reste visible
-     data-deco=".a, .b@g, .c@rond"  éléments coiffés d'un bonnet ou d'une fleur (@g : à gauche ; @rond : image ronde,
+     data-deco=".a, .b@g, .c@rond"  éléments ornés d'une fleur au printemps (@g : à gauche ; @rond : image ronde,
                                     déco posée sur le bord du cercle) ; éléments ajoutés plus tard aussi
    Fichier identique dans godillots-ailes/ et gerard-martine/ (à modifier dans les deux). */
 (() => {
   const me = document.currentScript;
   if (!me) return;
   const d = new Date(), md = (d.getMonth() + 1) * 100 + d.getDate();
-  const parDate = md >= 1125 || md <= 105 ? 'noel' : md <= 319 ? 'hiver' : md >= 320 && md <= 620 ? 'printemps' : '';
+  const parDate = md >= 1125 || md <= 319 ? 'hiver' : md <= 620 ? 'printemps' : '';
   const demande = new URLSearchParams(location.search).get('saison');
-  const saison = ['noel', 'hiver', 'printemps'].includes(demande) ? demande : demande === 'aucune' ? '' : parDate;
+  const saison = ['hiver', 'printemps'].includes(demande) ? demande : demande === 'aucune' ? '' : parDate;
   if (!saison) return;
   const neige = saison !== 'printemps';
   const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -47,9 +46,8 @@
 @keyframes sa-plane { from { transform: translateY(-8px); } to { transform: translateY(8px); } }
 @keyframes sa-bat { to { transform: scaleY(-.55); } }
 .sa-hote { position: relative; display: inline-block; line-height: 0; flex: none; }
-.sa-deco { position: absolute; z-index: 3; pointer-events: none; transform-origin: 30% 92%;
+.sa-deco { position: absolute; z-index: 3; pointer-events: none; transform-origin: 50% 100%;
   transform: rotate(var(--a)); animation: sa-hop 7s ease-in-out 2s infinite; filter: drop-shadow(0 2px 2px rgb(0 0 0 / .35)); }
-.sa-deco--fleur { transform-origin: 50% 100%; }
 .sa-deco svg { display: block; width: 100%; height: auto; overflow: visible; }
 :hover > .sa-deco, :focus-visible > .sa-deco, .sa-hote:hover > .sa-deco, a:hover .sa-deco, button:hover .sa-deco { animation: sa-hop .9s ease-in-out; }
 @keyframes sa-hop { 0%, 86%, 100% { transform: rotate(var(--a)); } 90% { transform: rotate(calc(var(--a) - 9deg)) translateY(-2px); }
@@ -70,15 +68,6 @@
   // Oiseau vu de loin : deux ailes qui battent
   const OISEAU = '<svg viewBox="0 0 24 10" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">'
     + '<path class="sa-aile" d="M1 4.5Q6 0 12 6"/><path class="sa-aile" d="M12 6Q18 0 23 4.5"/></g></svg>';
-  // Bonnet : pointe retombante, bord en fourrure, pompon
-  const BONNET = '<svg viewBox="0 0 44 36" aria-hidden="true">'
-    + '<path d="M5 27C6 15 13 5 24 4c7-.6 12 3 14 9-3-2.5-6-3-8-1.5C33 16 36 21 38 27Z" fill="#d42b2b"/>'
-    + '<path d="M24 4c7-.6 12 3 14 9-3-2.5-6-3-8-1.5C28 8 26 5.5 24 4Z" fill="#a51d1d"/>'
-    + '<path d="M13 12c3-4 7-6 10-6" stroke="#ff6b6b" stroke-width="1.6" stroke-linecap="round" fill="none" opacity=".6"/>'
-    + '<rect x="2" y="25" width="39" height="9" rx="4.5" fill="#fbfbf7"/>'
-    + '<path d="M6 28.5h31" stroke="#dfe3ea" stroke-width="1.4" stroke-linecap="round" stroke-dasharray="1.5 3"/>'
-    + '<circle cx="38.5" cy="15.5" r="4.2" fill="#fbfbf7"/><circle cx="37.3" cy="14.3" r="1.3" fill="#fff"/>'
-    + '</svg>';
   // Pâquerette sur sa tige, avec une feuille
   const FLEUR = '<svg viewBox="0 0 30 40" aria-hidden="true">'
     + '<path d="M15 38C15 30 14 24 15 17" stroke="#4f9a2a" stroke-width="2.2" stroke-linecap="round" fill="none"/>'
@@ -145,7 +134,7 @@
     dlgs.forEach((dl) => obs.observe(dl, { attributes: true, attributeFilter: ['open'] }));
   }
 
-  // Bonnet (Noël) ou fleur (printemps) sur le coin haut de l'élément ; une image est d'abord enveloppée
+  // Fleur (printemps) sur le coin haut de l'élément ; une image est d'abord enveloppée
   function pose(el, gauche, forceRond) {
     if (el.dataset.saison) return;
     el.dataset.saison = saison;
@@ -157,36 +146,34 @@
       hote.appendChild(el);
     } else if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
     const r = el.getBoundingClientRect(), h = r.height || 40;
-    const fleur = saison === 'printemps';
     // Élément rond (bouton lecture, bouton de thème) : le coin de sa boîte est vide, la déco se pose sur le bord du cercle
     // (@rond dans data-deco : image ronde dans une boîte carrée, comme un logo)
     const rond = forceRond || (r.width && Math.abs(r.width - h) < 4 && parseFloat(getComputedStyle(el).borderTopRightRadius) >= h * 0.45);
     const larg = rond
-      ? Math.round(Math.max(fleur ? 14 : 20, Math.min(fleur ? 40 : 72, h * (fleur ? 0.3 : h < 80 ? 0.6 : 0.46))))
-      : Math.round(Math.max(fleur ? 14 : 18, Math.min(fleur ? 30 : 46, h * (fleur ? 0.48 : 0.72))));
+      ? Math.round(Math.max(14, Math.min(40, h * 0.3)))
+      : Math.round(Math.max(14, Math.min(30, h * 0.48)));
     const b = document.createElement('span');
-    b.className = `sa-deco${fleur ? ' sa-deco--fleur' : ''}`;
+    b.className = 'sa-deco';
     b.setAttribute('aria-hidden', 'true');
-    b.innerHTML = fleur ? FLEUR : BONNET;
+    b.innerHTML = FLEUR;
     b.style.width = `${larg}px`;
     const cote = gauche ? 'left' : 'right';
     if (rond) {
-      // Point du cercle à 45° : à 0,29 rayon du coin ; le bord en fourrure (bonnet) ou le pied de la tige (fleur) s'y pose
+      // Point du cercle à 45° : à 0,29 rayon du coin ; le pied de la tige s'y pose
       const c = (h / 2) * (1 - Math.SQRT1_2);
-      b.style.top = `${Math.round(c - larg * (fleur ? 1.2 : 0.6))}px`;
-      b.style[cote] = `${Math.round(c - larg * (fleur ? 0.5 : 0.5))}px`;
-      b.style.setProperty('--a', `${(gauche ? -1 : 1) * (fleur ? 20 : 34)}deg`);
+      b.style.top = `${Math.round(c - larg * 1.2)}px`;
+      b.style[cote] = `${Math.round(c - larg * 0.5)}px`;
+      b.style.setProperty('--a', `${(gauche ? -1 : 1) * 20}deg`);
     } else {
-      b.style.top = `${-Math.round(larg * (fleur ? 0.9 : 0.5))}px`;
-      b.style[cote] = `${-Math.round(larg * (fleur ? 0.15 : 0.3))}px`;
-      b.style.setProperty('--a', `${(gauche ? -1 : 1) * (fleur ? 12 : 16)}deg`);
+      b.style.top = `${-Math.round(larg * 0.9)}px`;
+      b.style[cote] = `${-Math.round(larg * 0.15)}px`;
+      b.style.setProperty('--a', `${(gauche ? -1 : 1) * 12}deg`);
     }
-    if (gauche && !fleur) b.firstChild.style.transform = 'scaleX(-1)';
     hote.appendChild(b);
   }
 
   function decos() {
-    if (saison === 'hiver') return;
+    if (saison !== 'printemps') return;
     const cibles = (me.dataset.deco || '').split(',').map((s) => s.trim()).filter(Boolean)
       .map((s) => ({ sel: s.replace(/(@g|@rond)+$/, ''), gauche: /@g\b/.test(s), rond: /@rond\b/.test(s) }));
     if (!cibles.length) return;
